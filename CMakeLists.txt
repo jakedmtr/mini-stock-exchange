@@ -1,0 +1,25 @@
+
+cmake_minimum_required(VERSION 3.20)
+
+project(MiniStockExchange VERSION 0.1.0 LANGUAGES CXX)
+
+# Core exchange library
+add_library(exchange_core STATIC
+    src/OrderBook.cpp
+)
+
+# Make headers accessible to the library and its consumers
+target_include_directories(exchange_core PUBLIC
+    ${PROJECT_SOURCE_DIR}/include
+)
+
+# Require C++20
+target_compile_features(exchange_core PUBLIC cxx_std_20)
+
+# Main application
+add_executable(exchange_cli
+    app/main.cpp
+)
+
+# Link our application against the exchange library
+target_link_libraries(exchange_cli PRIVATE exchange_core)

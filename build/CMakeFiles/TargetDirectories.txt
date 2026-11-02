@@ -1,0 +1,4 @@
+/home/dante/CPP/Projects/MiniSE/build/CMakeFiles/exchange_core.dir
+/home/dante/CPP/Projects/MiniSE/build/CMakeFiles/exchange_cli.dir
+/home/dante/CPP/Projects/MiniSE/build/CMakeFiles/edit_cache.dir
+/home/dante/CPP/Projects/MiniSE/build/CMakeFiles/rebuild_cache.dir
