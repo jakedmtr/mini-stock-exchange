@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.20)
 
 project(MiniStockExchange VERSION 0.1.0 LANGUAGES CXX)
@@ -23,3 +22,30 @@ add_executable(exchange_cli
 
 # Link our application against the exchange library
 target_link_libraries(exchange_cli PRIVATE exchange_core)
+
+include(CTest)
+
+if(BUILD_TESTING)
+    add_executable(exchange_tests
+        tests/test_order_book.cpp
+    )
+
+    target_link_libraries(exchange_tests
+        PRIVATE exchange_core
+    )
+
+    add_test(
+        NAME exchange_smoke_test
+        COMMAND exchange_tests
+    )
+
+    add_test(
+        NAME exchange_cli_starts
+        COMMAND exchange_cli
+    )
+
+    set_tests_properties(exchange_cli_starts
+        PROPERTIES
+        PASS_REGULAR_EXPRESSION "Mini Stock Exchange"
+    )
+endif()
