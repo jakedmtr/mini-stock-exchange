@@ -5,6 +5,7 @@ project(MiniStockExchange VERSION 0.1.0 LANGUAGES CXX)
 # Core exchange library
 add_library(exchange_core STATIC
     src/OrderBook.cpp
+    src/Order.cpp
 )
 
 # Make headers accessible to the library and its consumers
