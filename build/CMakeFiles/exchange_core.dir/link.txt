@@ -1,2 +1,0 @@
-/usr/bin/ar qc libexchange_core.a CMakeFiles/exchange_core.dir/src/OrderBook.cpp.o CMakeFiles/exchange_core.dir/src/Order.cpp.o
-/usr/bin/ranlib libexchange_core.a
