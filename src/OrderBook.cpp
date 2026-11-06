@@ -9,41 +9,42 @@ bool OrderBook::addOrder(const Order& newOrder)
     {
         return false;
     }
+
+    for (const Order& order : bids_) // Check bids
+    {
+        if (order.id == newOrder.id)
+        {
+            return false; // Duplicate order ID
+        }
+    }
+    for (const Order& order : asks_) // Check asks
+    {
+        if (order.id == newOrder.id)
+        {
+            return false; // Duplicate order ID
+        }
+    }
+
     if (newOrder.side == Side::Buy)
     {  
-        for (const Order& order : bids_) // Check bids
-        {
-            if (order.id == newOrder.id)
-            {
-                return false; // Duplicate order ID
-            }
-        }
-        for (const Order& order : asks_) // Check asks
-        {
-            if (order.id == newOrder.id)
-            {
-                return false; // Duplicate order ID
-            }
-        }
         bids_.push_back(newOrder);
+
+        // Sort the bids_ vector by highest price
+        std::stable_sort(bids_.begin(), bids_.end(), [](const Order& a, const Order& b)
+            {
+                return a.price_ticks > b.price_ticks;
+            });
     }
     else
     {   
-        for (const Order& order : bids_) // Check bids
-        {
-            if (order.id == newOrder.id)
-            {
-                return false; // Duplicate order ID
-            }
-        }
-        for (const Order& order : asks_) // Check asks
-        {
-            if (order.id == newOrder.id)
-            {
-                return false; // Duplicate order ID
-            }
-        }
         asks_.push_back(newOrder);
+
+        // Sort the asks_ vector by lowest price
+        std::stable_sort(asks_.begin(), asks_.end(), [](const Order& a, const Order& b)
+            {
+                return a.price_ticks < b.price_ticks;
+            });
+        
     }
 
     return true;
@@ -67,19 +68,9 @@ std::optional<PriceTicks> OrderBook::bestBid() const
         return std::nullopt;
     }
 
-    PriceTicks highest = bids_.front().price_ticks;
-
-    for (const Order& order : bids_)
-    {
-        if (order.price_ticks > highest)
-        {
-            highest = order.price_ticks;
-        }
-    }
-
-    return highest;
+    // Since we already sorted the vector by highest price we simply retrive the first index
+    return bids_.front().price_ticks;
 }
-
 
 std::optional<PriceTicks> OrderBook::bestAsk() const
 {
@@ -88,18 +79,32 @@ std::optional<PriceTicks> OrderBook::bestAsk() const
         return std::nullopt;
     }
 
-    PriceTicks lowest = asks_.front().price_ticks;
-
-    for (const Order& order : asks_)
-    {
-        if (order.price_ticks < lowest)
-        {
-            lowest = order.price_ticks;
-        }
-    }
-
-    return lowest;
+    // Since we already sorted the vector by lowest price we simply retrive the first index
+    return asks_.front().price_ticks;
 }
 
+std::optional<OrderId> OrderBook::bestBidOrderId() const
+{
+    if (bids_.empty())
+    {
+        return std::nullopt;
+    }
+
+    // Since we already sorted the vector by highest price we simply retrive the first index
+    return bids_.front().id;
+
+}
+
+std::optional<OrderId> OrderBook::bestAskOrderId() const
+{
+    if (asks_.empty())
+    {
+        return std::nullopt;
+    }    
+
+    // Since we already sorted the vector by lowest price we simply retrive the first index
+    return asks_.front().id;
+
+}
 
 } // namespace exchange

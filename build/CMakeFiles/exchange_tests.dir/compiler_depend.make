@@ -77,8 +77,10 @@ CMakeFiles/exchange_tests.dir/tests/test_order_book.cpp.o: /home/dante/CPP/Proje
   /usr/include/bits/wchar.h \
   /usr/include/bits/wctype-wchar.h \
   /usr/include/bits/wordsize.h \
+  /usr/include/c++/15/algorithm \
   /usr/include/c++/15/backward/binders.h \
   /usr/include/c++/15/bit \
+  /usr/include/c++/15/bits/algorithmfwd.h \
   /usr/include/c++/15/bits/alloc_traits.h \
   /usr/include/c++/15/bits/allocator.h \
   /usr/include/c++/15/bits/basic_ios.h \
@@ -120,26 +122,32 @@ CMakeFiles/exchange_tests.dir/tests/test_order_book.cpp.o: /home/dante/CPP/Proje
   /usr/include/c++/15/bits/predefined_ops.h \
   /usr/include/c++/15/bits/ptr_traits.h \
   /usr/include/c++/15/bits/range_access.h \
+  /usr/include/c++/15/bits/ranges_algo.h \
+  /usr/include/c++/15/bits/ranges_algobase.h \
   /usr/include/c++/15/bits/ranges_base.h \
   /usr/include/c++/15/bits/ranges_cmp.h \
   /usr/include/c++/15/bits/ranges_util.h \
   /usr/include/c++/15/bits/refwrap.h \
   /usr/include/c++/15/bits/requires_hosted.h \
   /usr/include/c++/15/bits/std_abs.h \
+  /usr/include/c++/15/bits/stl_algo.h \
   /usr/include/c++/15/bits/stl_algobase.h \
   /usr/include/c++/15/bits/stl_bvector.h \
   /usr/include/c++/15/bits/stl_construct.h \
   /usr/include/c++/15/bits/stl_function.h \
+  /usr/include/c++/15/bits/stl_heap.h \
   /usr/include/c++/15/bits/stl_iterator.h \
   /usr/include/c++/15/bits/stl_iterator_base_funcs.h \
   /usr/include/c++/15/bits/stl_iterator_base_types.h \
   /usr/include/c++/15/bits/stl_pair.h \
+  /usr/include/c++/15/bits/stl_tempbuf.h \
   /usr/include/c++/15/bits/stl_uninitialized.h \
   /usr/include/c++/15/bits/stl_vector.h \
   /usr/include/c++/15/bits/streambuf.tcc \
   /usr/include/c++/15/bits/streambuf_iterator.h \
   /usr/include/c++/15/bits/string_view.tcc \
   /usr/include/c++/15/bits/stringfwd.h \
+  /usr/include/c++/15/bits/uniform_int_dist.h \
   /usr/include/c++/15/bits/uses_allocator.h \
   /usr/include/c++/15/bits/uses_allocator_args.h \
   /usr/include/c++/15/bits/utility.h \
@@ -173,6 +181,8 @@ CMakeFiles/exchange_tests.dir/tests/test_order_book.cpp.o: /home/dante/CPP/Proje
   /usr/include/c++/15/numbers \
   /usr/include/c++/15/optional \
   /usr/include/c++/15/ostream \
+  /usr/include/c++/15/pstl/execution_defs.h \
+  /usr/include/c++/15/pstl/glue_algorithm_defs.h \
   /usr/include/c++/15/pstl/pstl_config.h \
   /usr/include/c++/15/stdexcept \
   /usr/include/c++/15/streambuf \
@@ -290,8 +300,6 @@ CMakeFiles/exchange_tests.dir/tests/test_order_book.cpp.o:
 
 /usr/include/gnu/stubs-64.h:
 
-/usr/include/features-time64.h:
-
 /usr/include/errno.h:
 
 /usr/include/endian.h:
@@ -315,6 +323,8 @@ CMakeFiles/exchange_tests.dir/tests/test_order_book.cpp.o:
 /usr/include/c++/15/stdexcept:
 
 /usr/include/c++/15/pstl/pstl_config.h:
+
+/usr/include/c++/15/pstl/execution_defs.h:
 
 /usr/include/c++/15/ostream:
 
@@ -344,13 +354,15 @@ CMakeFiles/exchange_tests.dir/tests/test_order_book.cpp.o:
 
 /usr/include/c++/15/concepts:
 
-/usr/include/c++/15/compare:
-
 /usr/include/c++/15/cerrno:
 
 /usr/include/c++/15/bits/vector.tcc:
 
 /usr/include/c++/15/bits/uses_allocator_args.h:
+
+/usr/include/features-time64.h:
+
+/usr/include/c++/15/bits/uniform_int_dist.h:
 
 /usr/include/c++/15/bits/stringfwd.h:
 
@@ -360,17 +372,41 @@ CMakeFiles/exchange_tests.dir/tests/test_order_book.cpp.o:
 
 /usr/include/c++/15/bits/stl_vector.h:
 
+/usr/include/c++/15/bits/stl_tempbuf.h:
+
 /usr/include/c++/15/cctype:
 
 /usr/include/c++/15/bits/stl_pair.h:
 
 /usr/include/c++/15/bits/stl_iterator_base_types.h:
 
+/usr/include/c++/15/bits/stl_heap.h:
+
 /usr/include/c++/15/cwchar:
 
 /usr/include/c++/15/bits/stl_function.h:
 
 /usr/include/c++/15/bits/stl_construct.h:
+
+/usr/include/c++/15/vector:
+
+/usr/include/c++/15/bits/stl_iterator.h:
+
+/usr/include/c++/15/bits/stl_bvector.h:
+
+/usr/lib64/libm.so:
+
+/usr/include/c++/15/clocale:
+
+/usr/include/c++/15/bits/stl_algobase.h:
+
+/usr/include/c++/15/compare:
+
+/usr/include/c++/15/bits/stl_algo.h:
+
+/usr/include/c++/15/typeinfo:
+
+/usr/include/c++/15/bits/std_abs.h:
 
 /usr/include/c++/15/bits/streambuf.tcc:
 
@@ -401,6 +437,8 @@ CMakeFiles/exchange_tests.dir/tests/test_order_book.cpp.o:
 /home/dante/CPP/Projects/MiniSE/tests/test_order_book.cpp:
 
 /usr/include/bits/types/time_t.h:
+
+/usr/include/c++/15/bits/ranges_algobase.h:
 
 /usr/include/bits/types/sigset_t.h:
 
@@ -448,12 +486,6 @@ CMakeFiles/exchange_tests.dir/tests/test_order_book.cpp.o:
 
 /usr/include/c++/15/bits/basic_ios.tcc:
 
-/usr/include/c++/15/vector:
-
-/usr/include/c++/15/bits/stl_iterator.h:
-
-/usr/include/c++/15/bits/stl_bvector.h:
-
 /usr/include/asm-generic/types.h:
 
 /usr/include/asm-generic/errno-base.h:
@@ -490,10 +522,6 @@ CMakeFiles/exchange_tests.dir/tests/test_order_book.cpp.o:
 
 /usr/include/bits/types/clock_t.h:
 
-/usr/include/c++/15/typeinfo:
-
-/usr/include/c++/15/bits/std_abs.h:
-
 /usr/include/c++/15/iostream:
 
 /usr/include/bits/pthread_stack_min-dynamic.h:
@@ -529,12 +557,6 @@ CMakeFiles/exchange_tests.dir/tests/test_order_book.cpp.o:
 /usr/include/c++/15/bits/enable_special_members.h:
 
 /usr/include/bits/struct_mutex.h:
-
-/usr/lib64/libm.so:
-
-/usr/include/c++/15/clocale:
-
-/usr/include/c++/15/bits/stl_algobase.h:
 
 /usr/include/bits/typesizes.h:
 
@@ -630,6 +652,10 @@ libexchange_core.a:
 
 /usr/include/c++/15/bits/exception_ptr.h:
 
+/usr/include/c++/15/pstl/glue_algorithm_defs.h:
+
+/usr/include/c++/15/bits/algorithmfwd.h:
+
 /usr/include/c++/15/x86_64-redhat-linux/bits/ctype_base.h:
 
 /usr/include/c++/15/streambuf:
@@ -718,7 +744,11 @@ libexchange_core.a:
 
 /usr/include/c++/15/bits/predefined_ops.h:
 
+/usr/include/c++/15/algorithm:
+
 /usr/include/c++/15/bits/range_access.h:
+
+/usr/include/c++/15/bits/ranges_algo.h:
 
 /usr/include/bits/types/struct_timeval.h:
 

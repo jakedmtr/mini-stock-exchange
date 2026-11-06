@@ -1,4 +1,4 @@
 exchange_smoke_test 7 0
-exchange_cli_starts 11 5.9504e-05
+exchange_cli_starts 13 4.46564e-05
 ---
 exchange_smoke_test

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <optional>
 #include <vector>
+#include <algorithm>
 
 namespace exchange
 {
@@ -18,6 +19,10 @@ public:
 
     [[nodiscard]] std::optional<PriceTicks> bestBid() const;
     [[nodiscard]] std::optional<PriceTicks> bestAsk() const;
+
+    // Get order ID of best bid and best ask
+    [[nodiscard]] std::optional<OrderId> bestBidOrderId() const;
+    [[nodiscard]] std::optional<OrderId> bestAskOrderId() const;
 
 private:
     std::vector<Order> bids_;

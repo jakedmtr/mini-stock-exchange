@@ -105,7 +105,7 @@ int main()
     if (!book.addOrder(origBid) ||
     !book.addOrder(origAsk))
     {
-        std::cerr << "Original order insertion FAILED\n";
+        std::cerr << "Original order insertion FAILED [intentional]\n";
         return 1;
     }
 
@@ -131,6 +131,114 @@ int main()
     if (book.addOrder(ask5000))
     {
         std::cerr << "Duplicate cross-side order test FAILED\n";
+        return 1;
+    }
+
+    // Test for sorting bids and asks by price-time priority
+    OrderBook priorityBook;
+
+    const Order newOrder1{11, Side::Buy, 10050, 50};
+    const Order newOrder2{12, Side::Buy, 10100, 50};
+    const Order newOrder3{13, Side::Buy, 10100, 50};
+    const Order newOrder4{14, Side::Buy, 10000, 50};
+    const Order newOrder5{21, Side::Sell, 10300, 50};
+    const Order newOrder6{22, Side::Sell, 10200, 50};
+    const Order newOrder7{23, Side::Sell, 10200, 50};
+
+    if (!priorityBook.addOrder(newOrder1) ||
+        !priorityBook.addOrder(newOrder2) ||
+        !priorityBook.addOrder(newOrder3) ||
+        !priorityBook.addOrder(newOrder4) ||
+        !priorityBook.addOrder(newOrder5) ||
+        !priorityBook.addOrder(newOrder6) ||
+        !priorityBook.addOrder(newOrder7))
+    {
+        std::cerr << "Order insertion FAILED\n";
+        return 1;
+    }
+
+    if (priorityBook.bestBid() != 10100)
+    {
+        std::cerr << "Best bid order test FAILED\n";
+        return 1;
+    }
+
+    if (priorityBook.bestBidOrderId() != 12)
+    {
+        std::cerr << "Best bid order ID test FAILED\n";
+        return 1;
+    }
+
+    if (priorityBook.bestAsk() != 10200)
+    {
+        std::cerr << "Best ask order test FAILED\n";
+        return 1;
+    }
+
+    if (priorityBook.bestAskOrderId() != 22)
+    {
+        std::cerr << "Best ask order ID test FAILED\n";
+        return 1;
+    }
+
+    // Check that empty books return std::nullopt
+    OrderBook emptyBook;
+
+    if (emptyBook.bestBid() != std::nullopt)
+    {
+        std::cerr << "Empty book bestBid test FAILED\n";
+        return 1;
+    }
+
+    if (emptyBook.bestAsk() != std::nullopt)
+    {
+        std::cerr << "Empty book bestAsk test FAILED\n";
+        return 1;
+    }
+
+    if (emptyBook.bestBidOrderId() != std::nullopt)
+    {
+        std::cerr << "Empty book bestBidOrderId test FAILED\n";
+        return 1;
+    }
+
+    if (emptyBook.bestAskOrderId() != std::nullopt)
+    {
+        std::cerr << "Empty book bestAskOrderId test FAILED\n";
+        return 1;
+    }
+
+    // Check that a duplicate ID is rejected even if the new order is on the opposite side
+    const Order newOrder1dupe{11, Side::Sell, 10150, 50};
+    const auto original_ask_count = priorityBook.askCount();
+    const bool accepted = priorityBook.addOrder(newOrder1dupe);
+    const bool count_changed =
+        priorityBook.askCount() != original_ask_count;
+
+    if (accepted || count_changed)
+    {
+        std::cerr << "Duplicate cross-side order test FAILED\n";
+        return 1;
+    }
+
+    // Check that a newly inserted order with a better price becomes the highest-priority order
+    const Order newOrder8{15, Side::Buy, 11000, 50};
+
+    if (!book.addOrder(newOrder8))
+    {
+        std::cerr << "newOrder8 Order insertion FAILED\n";
+        return 1;
+    }
+
+    if (book.bestBid() != 11000)
+    {
+        std::cerr << "New better priced order become highest priority test FAILED\n";
+        return 1;     
+    }
+
+    if (book.bestBidOrderId() != 15)
+    {
+        std::cerr << "New highest-priority order ID test FAILED\n";
         return 1;
     }
 
