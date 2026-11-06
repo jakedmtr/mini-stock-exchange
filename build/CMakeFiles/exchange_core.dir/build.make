@@ -86,17 +86,33 @@ CMakeFiles/exchange_core.dir/src/OrderBook.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/exchange_core.dir/src/OrderBook.cpp.s"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/dante/CPP/Projects/MiniSE/src/OrderBook.cpp -o CMakeFiles/exchange_core.dir/src/OrderBook.cpp.s
 
+CMakeFiles/exchange_core.dir/src/Order.cpp.o: CMakeFiles/exchange_core.dir/flags.make
+CMakeFiles/exchange_core.dir/src/Order.cpp.o: /home/dante/CPP/Projects/MiniSE/src/Order.cpp
+CMakeFiles/exchange_core.dir/src/Order.cpp.o: CMakeFiles/exchange_core.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/dante/CPP/Projects/MiniSE/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building CXX object CMakeFiles/exchange_core.dir/src/Order.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/exchange_core.dir/src/Order.cpp.o -MF CMakeFiles/exchange_core.dir/src/Order.cpp.o.d -o CMakeFiles/exchange_core.dir/src/Order.cpp.o -c /home/dante/CPP/Projects/MiniSE/src/Order.cpp
+
+CMakeFiles/exchange_core.dir/src/Order.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/exchange_core.dir/src/Order.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/dante/CPP/Projects/MiniSE/src/Order.cpp > CMakeFiles/exchange_core.dir/src/Order.cpp.i
+
+CMakeFiles/exchange_core.dir/src/Order.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/exchange_core.dir/src/Order.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/dante/CPP/Projects/MiniSE/src/Order.cpp -o CMakeFiles/exchange_core.dir/src/Order.cpp.s
+
 # Object files for target exchange_core
 exchange_core_OBJECTS = \
-"CMakeFiles/exchange_core.dir/src/OrderBook.cpp.o"
+"CMakeFiles/exchange_core.dir/src/OrderBook.cpp.o" \
+"CMakeFiles/exchange_core.dir/src/Order.cpp.o"
 
 # External object files for target exchange_core
 exchange_core_EXTERNAL_OBJECTS =
 
 libexchange_core.a: CMakeFiles/exchange_core.dir/src/OrderBook.cpp.o
+libexchange_core.a: CMakeFiles/exchange_core.dir/src/Order.cpp.o
 libexchange_core.a: CMakeFiles/exchange_core.dir/build.make
 libexchange_core.a: CMakeFiles/exchange_core.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/dante/CPP/Projects/MiniSE/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking CXX static library libexchange_core.a"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/dante/CPP/Projects/MiniSE/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Linking CXX static library libexchange_core.a"
 	$(CMAKE_COMMAND) -P CMakeFiles/exchange_core.dir/cmake_clean_target.cmake
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/exchange_core.dir/link.txt --verbose=$(VERBOSE)
 

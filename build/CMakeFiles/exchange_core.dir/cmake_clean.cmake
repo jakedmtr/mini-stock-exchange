@@ -1,4 +1,6 @@
 file(REMOVE_RECURSE
+  "CMakeFiles/exchange_core.dir/src/Order.cpp.o"
+  "CMakeFiles/exchange_core.dir/src/Order.cpp.o.d"
   "CMakeFiles/exchange_core.dir/src/OrderBook.cpp.o"
   "CMakeFiles/exchange_core.dir/src/OrderBook.cpp.o.d"
   "libexchange_core.a"

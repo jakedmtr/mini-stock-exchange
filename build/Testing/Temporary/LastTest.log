@@ -1,0 +1,36 @@
+Start testing: Nov 06 16:45 GMT
+----------------------------------------------------------
+1/2 Testing: exchange_smoke_test
+1/2 Test: exchange_smoke_test
+Command: "/home/dante/CPP/Projects/MiniSE/build/exchange_tests"
+Directory: /home/dante/CPP/Projects/MiniSE/build
+"exchange_smoke_test" start time: Nov 06 16:45 GMT
+Output:
+----------------------------------------------------------
+Original order insertion FAILED
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Failed.
+"exchange_smoke_test" end time: Nov 06 16:45 GMT
+"exchange_smoke_test" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/2 Testing: exchange_cli_starts
+2/2 Test: exchange_cli_starts
+Command: "/home/dante/CPP/Projects/MiniSE/build/exchange_cli"
+Directory: /home/dante/CPP/Projects/MiniSE/build
+"exchange_cli_starts" start time: Nov 06 16:45 GMT
+Output:
+----------------------------------------------------------
+Mini Stock Exchange
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[Mini Stock Exchange]
+"exchange_cli_starts" end time: Nov 06 16:45 GMT
+"exchange_cli_starts" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Nov 06 16:45 GMT

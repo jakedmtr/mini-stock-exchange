@@ -8,6 +8,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
+  "/home/dante/CPP/Projects/MiniSE/src/Order.cpp" "CMakeFiles/exchange_core.dir/src/Order.cpp.o" "gcc" "CMakeFiles/exchange_core.dir/src/Order.cpp.o.d"
   "/home/dante/CPP/Projects/MiniSE/src/OrderBook.cpp" "CMakeFiles/exchange_core.dir/src/OrderBook.cpp.o" "gcc" "CMakeFiles/exchange_core.dir/src/OrderBook.cpp.o.d"
   )
 
