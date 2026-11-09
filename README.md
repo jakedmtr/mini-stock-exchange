@@ -2,7 +2,7 @@
 
 A C++20 learning project that models a simplified, in-memory stock exchange. It focuses on order-book design, price–time priority, limit-order matching, automated testing, and the engineering trade-offs involved in building financial systems.
 
-> **Status:** Work in progress — functionality through Lesson 5. This is a teaching project, not a production trading system. It does not connect to a real exchange or handle real money.
+> **Status:** Work in progress. This is a teaching project, not a production trading system. It does not connect to a real exchange or handle real money.
 
 ## Implemented so far
 

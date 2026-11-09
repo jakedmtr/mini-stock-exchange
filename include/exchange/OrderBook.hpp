@@ -2,6 +2,7 @@
 
 #include "exchange/Order.hpp"
 #include "exchange/Trade.hpp"
+#include "exchange/SubmissionResult.hpp"
 #include <cstddef>
 #include <optional>
 #include <vector>
@@ -26,6 +27,8 @@ public:
     [[nodiscard]] std::optional<OrderId> bestAskOrderId() const;
 
     [[nodiscard]] std::optional<Trade> tryExecuteFullMatch(const Order& incoming); 
+
+    [[nodiscard]] SubmissionResult submitOrder(const Order& incoming);
 
 private:
     std::vector<Order> bids_;
