@@ -1,4 +1,5 @@
 #include "exchange/OrderBook.hpp"
+#include "exchange/Trade.hpp"
 
 namespace exchange
 {
@@ -105,6 +106,90 @@ std::optional<OrderId> OrderBook::bestAskOrderId() const
     // Since we already sorted the vector by lowest price we simply retrive the first index
     return asks_.front().id;
 
+}
+
+std::optional<Trade> OrderBook::tryExecuteFullMatch(const Order& incoming)
+{
+    // Reject invalid orders (such as negative price)
+    if (!isValid(incoming))
+    {
+        return std::nullopt;
+    }
+
+    // Check bids for duplicate IDs
+    for (const Order& order : bids_)
+    {
+        if (order.id == incoming.id)
+        {
+            return std::nullopt; // Duplicate order ID
+        }
+    }
+    // Check asks for duplicate IDs
+    for (const Order& order : asks_)
+    {
+        if (order.id == incoming.id)
+        {
+            return std::nullopt;
+        }
+    }
+
+    if (incoming.side == Side::Buy)
+    {
+        if (asks_.size() == 0) // No asks in the order book
+        {
+            return std::nullopt;
+        }
+        else
+        {
+            // examine highest-priority order only, which is the first index
+            // since we sort both the asks and bids by price-time priority
+            // need to check if price of incoming is greater than price of selected ask
+            if (incoming.price_ticks >= asks_[0].price_ticks &&
+                incoming.quantity == asks_[0].quantity)
+            {
+                // create a trade
+                const Trade trade{incoming.id, asks_[0].id, asks_[0].price_ticks,
+                    asks_[0].quantity}; 
+
+                // remove ask from asks order book
+                asks_.erase(asks_.begin());
+
+                return trade;
+            }
+            else
+            {
+                // reject the trade
+                return std::nullopt;
+            }
+        }
+    }
+    else // Side::Sell
+    {
+        if (bids_.size() == 0) // No bids in the order book
+        {
+            return std::nullopt;
+        }
+        else
+        {
+            // same like above
+            if (incoming.price_ticks <= bids_[0].price_ticks &&
+                incoming.quantity == bids_[0].quantity)
+            {
+                // create a trade
+                const Trade trade{bids_[0].id, incoming.id, bids_[0].price_ticks, incoming.quantity}; 
+
+                // remove bid from bids order book
+                bids_.erase(bids_.begin());
+
+                return trade;
+            }
+            else
+            {
+                // reject the trade
+                return std::nullopt;
+            }
+        }
+    }
 }
 
 } // namespace exchange

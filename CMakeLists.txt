@@ -31,7 +31,15 @@ if(BUILD_TESTING)
         tests/test_order_book.cpp
     )
 
+    add_executable(exchange_trades
+        tests/test_matching.cpp
+    )
+
     target_link_libraries(exchange_tests
+        PRIVATE exchange_core
+    )
+
+    target_link_libraries(exchange_trades
         PRIVATE exchange_core
     )
 
@@ -43,6 +51,11 @@ if(BUILD_TESTING)
     add_test(
         NAME exchange_cli_starts
         COMMAND exchange_cli
+    )
+
+    add_test(
+        NAME exchange_trades_match
+        COMMAND exchange_trades
     )
 
     set_tests_properties(exchange_cli_starts

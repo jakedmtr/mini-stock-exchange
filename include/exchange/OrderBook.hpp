@@ -1,6 +1,7 @@
 #pragma once
 
 #include "exchange/Order.hpp"
+#include "exchange/Trade.hpp"
 #include <cstddef>
 #include <optional>
 #include <vector>
@@ -23,6 +24,8 @@ public:
     // Get order ID of best bid and best ask
     [[nodiscard]] std::optional<OrderId> bestBidOrderId() const;
     [[nodiscard]] std::optional<OrderId> bestAskOrderId() const;
+
+    [[nodiscard]] std::optional<Trade> tryExecuteFullMatch(const Order& incoming); 
 
 private:
     std::vector<Order> bids_;
