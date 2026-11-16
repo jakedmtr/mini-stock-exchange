@@ -1,7 +1,8 @@
 #pragma once
 
-#include "exchange/Trade.hpp"
 #include <vector>
+#include "exchange/Order.hpp"
+#include "exchange/Trade.hpp"
 
 namespace exchange
 {
