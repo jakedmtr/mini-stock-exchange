@@ -35,11 +35,19 @@ if(BUILD_TESTING)
         tests/test_matching.cpp
     )
 
+    add_executable(exchange_partial
+        tests/test_partial_fills.cpp
+    )
+
     target_link_libraries(exchange_tests
         PRIVATE exchange_core
     )
 
     target_link_libraries(exchange_trades
+        PRIVATE exchange_core
+    )
+
+    target_link_libraries(exchange_partial
         PRIVATE exchange_core
     )
 
@@ -56,6 +64,11 @@ if(BUILD_TESTING)
     add_test(
         NAME exchange_trades_match
         COMMAND exchange_trades
+    )
+
+    add_test(
+        NAME exchange_partial_fills
+        COMMAND exchange_partial
     )
 
     set_tests_properties(exchange_cli_starts
