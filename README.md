@@ -1,37 +1,113 @@
 # Mini Stock Exchange
 
-A C++20 learning project that models a simplified, in-memory stock exchange. It focuses on order-book design, price–time priority, limit-order matching, automated testing, and the engineering trade-offs involved in building financial systems.
+A C++20 learning project that simulates a simplified, in-memory stock exchange. The project explores limit orders, order-book design, price–time priority, trade execution, partial fills, automated testing, and the performance trade-offs of different data structures.
 
-> **Status:** Work in progress. This is a teaching project, not a production trading system. It does not connect to a real exchange or handle real money.
+> **Status:** Work in progress — **Lesson 6 complete (16 November 2026)**. This is an educational simulation, not a production trading system. It does not connect to a real exchange or handle real money.
 
 ## Implemented so far
 
-- **Order modelling:** Buy and sell orders with an ID, price in integer ticks, and quantity.
-- **Input validation:** Invalid orders and duplicate order IDs are rejected; IDs must be unique across both sides of the book.
-- **Order book:** Separate bid and ask collections backed by `std::vector<Order>`.
-- **Price–time priority:** Bids are sorted highest price first, asks lowest price first. `std::stable_sort` preserves arrival order at equal prices.
-- **Top-of-book queries:** Retrieve the best bid/ask price and the ID of its highest-priority order, or `std::nullopt` when a side is empty.
-- **Basic full-order matching:** Attempt a single execution between an incoming order and the highest-priority resting order on the opposite side.
-- **Tests:** Standalone C++ tests for order-book behaviour and matching scenarios, including priority, rejection, and empty-book cases.
+- **Order modelling:** Buy and sell limit orders with a unique ID, price in integer ticks, and quantity.
+- **Validation:** Reject orders with invalid fields and orders whose IDs are already present on either side of the book.
+- **Order book:** Separate bid and ask collections, currently stored as `std::vector<Order>`.
+- **Price–time priority:** Highest-priced bids and lowest-priced asks take precedence. `std::stable_sort` preserves arrival order among orders at the same price.
+- **Top-of-book queries:** Retrieve the best bid/ask price and highest-priority order ID, or `std::nullopt` when that side is empty.
+- **Single full-match helper:** `tryExecuteFullMatch()` attempts one equal-quantity match against the best opposing resting order.
+- **Order submission:** `submitOrder()` validates an incoming order, executes eligible trades, and places any unfilled remainder in the book.
+- **Partial fills:** An incoming order can partially fill a resting order, or be partially filled itself. Remaining quantities are preserved.
+- **Multiple executions:** One incoming order can match several resting orders, in price–time priority order, until it is filled or no crossing price remains.
+- **Tests:** Separate C++ test programs cover order-book operations, basic matching, and the Lesson 6 submission/partial-fill scenarios.
 
-## Matching rules and current limitations
+## How matching works
 
-An incoming **buy** can match when its limit price is **greater than or equal to** the best resting ask. An incoming **sell** can match when its limit price is **less than or equal to** the best resting bid.
+An incoming **buy** can execute against a resting ask priced **at or below** its limit price. An incoming **sell** can execute against a resting bid priced **at or above** its limit price.
 
-When a full match occurs:
+`submitOrder(const Order&)` performs the following steps:
 
-1. The execution price is the **resting order's price**.
-2. The trade records the buy order ID, sell order ID, execution price, and quantity.
-3. The filled resting order is removed from the book.
-4. The incoming order is not added to the book.
+1. **Validate** the incoming order and reject it if its fields are invalid or its ID already exists in the book.
+2. **Examine** the highest-priority order on the opposite side.
+3. **Check the price:** Stop matching if the best opposing price does not cross the incoming limit.
+4. **Execute a trade:** Use the **resting order's price** and the smaller of the two remaining quantities.
+5. **Update quantities:** Remove a fully filled resting order or retain its reduced quantity if partially filled.
+6. **Repeat** while the incoming order has remaining quantity and eligible resting orders exist.
+7. **Rest any remainder:** Insert the unfilled portion of the incoming order on its own side of the book.
 
-**Current restrictions:**
+Each `Trade` records the **buy order ID**, **sell order ID**, **execution price in ticks**, and **executed quantity**.
 
-- Matching only succeeds when the incoming and resting quantities are **exactly equal**. Partial fills are not supported yet.
-- A matching attempt examines only the best opposing order and can execute **at most one trade**.
-- `addOrder()` places an order in the book; it **does not automatically attempt matching**. Call `tryExecuteFullMatch()` explicitly.
-- An unsuccessful matching attempt returns `std::nullopt` and leaves the book unchanged. The return value does not distinguish invalid orders, non-crossing prices, and quantity mismatches.
-- Orders are stored in memory only. There is no persistence, network connectivity, or live market data.
+### Submission results
+
+`submitOrder()` returns a `SubmissionResult` containing:
+
+| Field | Meaning |
+| --- | --- |
+| `status` | `Accepted`, `RejectedInvalid`, or `RejectedDuplicate` |
+| `trades` | `std::vector<Trade>` containing all executions caused by the submission, in matching order |
+| `resting_quantity` | Quantity of the submitted order left resting in the book after matching; zero if fully filled or rejected |
+
+**Accepted does not necessarily mean executed:** A valid order that does not cross the opposite side is accepted and rests in the book with an empty `trades` vector.
+
+### Existing APIs
+
+- **`submitOrder()`** is the submission-and-matching workflow, including partial fills and multiple trades.
+- **`addOrder()`** directly inserts a valid order into the book **without matching**. It remains useful for populating the book in tests.
+- **`tryExecuteFullMatch()`** remains a narrower helper: it attempts at most one trade and requires the incoming and resting quantities to be equal. It returns `std::nullopt` if no full match can be made.
+
+The equal-quantity restriction applies to `tryExecuteFullMatch()`, **not** to `submitOrder()`.
+
+## Example: partial fills across multiple orders
+
+The following example uses `submitOrder()` to match one incoming buy against multiple resting asks.
+
+```cpp
+#include "exchange/OrderBook.hpp"
+
+#include <iostream>
+
+int main()
+{
+    using namespace exchange;
+
+    OrderBook book;
+
+    // Resting asks, ordered by price (lowest first).
+    if (!book.addOrder(Order{1001, Side::Sell, 99, 2}) ||
+        !book.addOrder(Order{1002, Side::Sell, 100, 3}) ||
+        !book.addOrder(Order{1003, Side::Sell, 102, 5}))
+    {
+        std::cerr << "Could not add resting orders\n";
+        return 1;
+    }
+
+    // Buy up to 7 units, paying no more than 101 ticks per unit.
+    const Order incoming{2001, Side::Buy, 101, 7};
+    const SubmissionResult result = book.submitOrder(incoming);
+
+    if (result.status != SubmissionStatus::Accepted)
+    {
+        std::cerr << "Order rejected\n";
+        return 1;
+    }
+
+    for (const Trade& trade : result.trades)
+    {
+        std::cout << "Executed " << trade.quantity
+                  << " units at " << trade.price_ticks
+                  << " ticks\n";
+    }
+
+    std::cout << "Resting remainder: " << result.resting_quantity
+              << " units\n";
+}
+```
+
+Expected output:
+
+```text
+Executed 2 units at 99 ticks
+Executed 3 units at 100 ticks
+Resting remainder: 2 units
+```
+
+The incoming buy does **not** execute against the ask at 102 ticks because that exceeds its 101-tick limit. Its remaining 2 units rest as a bid at 101 ticks. The quantity is conserved: **7 submitted = 2 executed + 3 executed + 2 resting**.
 
 ## Project structure
 
@@ -51,18 +127,19 @@ mini-stock-exchange/
 │   └── main.cpp
 └── tests/
     ├── test_order_book.cpp
-    └── test_matching.cpp
+    ├── test_matching.cpp
+    └── test_partial_fills.cpp
 ```
 
-- **`exchange_core`** is the reusable C++ library containing the order-book logic.
-- **`exchange_cli`** is the command-line application target; the interactive exchange workflow is not implemented yet.
-- **Tests** exercise the library independently of the command-line application.
+- **`exchange_core`** is the reusable library containing the order-book and matching logic.
+- **`exchange_cli`** is the application target; a complete interactive trading interface has not yet been implemented.
+- **`tests/`** contains standalone programs that test the library independently of the application.
 
 ## Build and run
 
 ### Requirements
 
-- A C++ compiler with C++20 support
+- A compiler supporting C++20
 - CMake
 
 From the repository root:
@@ -72,88 +149,69 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ```
 
-Run the current command-line application:
+Run the current application target:
 
 ```bash
 ./build/exchange_cli
 ```
 
-The command-line application is currently a starting point for future functionality, **not** a complete interactive trading interface.
+The application is still a starting point for a future command-line simulation, rather than a complete interactive exchange.
 
 ### Run tests
+
+Run all CMake-registered tests:
 
 ```bash
 ctest --test-dir build --output-on-failure
 ```
 
-You can also run the original order-book test executable directly:
+The Lesson 6 partial-fill test program is built as **`exchange_partial`** and registered with CTest as **`exchange_partial_fills`**. It can also be run directly:
 
 ```bash
-./build/exchange_tests
+./build/exchange_partial
 ```
 
-The matching tests in `tests/test_matching.cpp` must be included as a CMake test target to appear in CTest results. If they have not yet been registered, add that target to `CMakeLists.txt`.
+Test scenarios include invalid and duplicate submissions, non-crossing orders, full fills on either side, partially filled resting orders, multiple executions, FIFO matching at equal prices, and matching across several price levels.
 
-## Example: executing one full match
-
-```cpp
-#include "exchange/OrderBook.hpp"
-#include "exchange/Trade.hpp"
-
-#include <iostream>
-
-int main()
-{
-    using namespace exchange;
-
-    OrderBook book;
-
-    // A sell order rests in the book.
-    if (!book.addOrder(Order{201, Side::Sell, 10000, 50}))
-    {
-        std::cerr << "Could not add resting order\n";
-        return 1;
-    }
-
-    // An incoming buyer is willing to pay up to 10200 ticks.
-    const Order incoming{101, Side::Buy, 10200, 50};
-    const auto trade = book.tryExecuteFullMatch(incoming);
-
-    if (trade.has_value())
-    {
-        std::cout << "Executed " << trade->quantity
-                  << " units at " << trade->price_ticks
-                  << " ticks\n";
-    }
-}
-```
-
-**Expected execution:** 50 units at **10000 ticks**, the resting sell order's price. This example demonstrates the library API; the command-line app does not yet provide this workflow interactively.
+**Testing note:** Some Lesson 6 scenarios have been checked by inspecting printed order-book and trade details. Those checks should be converted into explicit assertions so that failures are detected automatically. Tests that inspect the first element of an order vector should also verify the expected size before accessing it.
 
 ## Current implementation trade-offs
 
-The book uses a simple implementation deliberately, so its behaviour is easy to inspect and test before introducing more advanced data structures.
+The order book deliberately uses sorted vectors, which keep the matching rules straightforward to inspect while making some updates relatively expensive.
 
 | Operation | Current approach | Approximate complexity |
 | --- | --- | --- |
-| Retrieve best bid/ask | Read the first element of a sorted vector | O(1) |
-| Reject duplicate ID | Scan both order vectors | O(n) |
-| Insert order | Append and `std::stable_sort` | O(n log n) |
+| Retrieve the best bid/ask | Read the first element of a sorted vector | O(1) |
+| Check for a duplicate ID | Scan both order vectors | O(n) |
+| Insert a resting order | Append and `std::stable_sort` | O(n log n) |
+| Update a partially filled best order | Modify its quantity | O(1) |
 | Remove a fully filled best order | Erase the first vector element | O(n) |
+| Match across multiple resting orders | Repeatedly inspect/update/erase the best order | Up to O(kn), for k fills, excluding final insertion |
 
-Here, `n` is the number of resting orders. Insertion complexity is dominated by sorting; the duplicate-ID scan is also linear. These costs are acceptable for the present educational scope but are not intended as a low-latency production design.
+Here, `n` is the number of resting orders and `k` is the number of matched resting orders. Sorting may add O(n log n) when an incoming remainder is inserted. These are approximate upper bounds for the current approach, not performance benchmarks.
+
+This simple design is appropriate for learning but is **not optimized for low-latency trading**.
+
+## Current limitations
+
+- Orders and trades exist only in memory; there is no persistent storage or recovery after a restart.
+- No networking, live market-data feed, broker connection, or real exchange integration.
+- No order cancellation or order modification workflow yet.
+- No production exchange features such as comprehensive risk checks, market-session rules, account balances, fees, or concurrency controls.
+- The command-line application does not yet expose the full submission workflow interactively.
+- Not all test scenarios are enforced by programmatic assertions yet.
 
 ## Next steps
 
-- Implement **partial fills**, including remaining quantities.
-- Match an incoming order against **multiple resting orders** where possible.
-- Integrate matching and resting-order insertion into a single submission workflow.
-- Add order cancellation and richer execution results.
-- Investigate alternative price-level data structures, profiling, and performance improvements.
-- Extend the command-line simulation.
+- Convert the remaining printed-output checks into automated assertions and harden vector-access checks in tests.
+- Implement **order cancellation** and verify book state and priority after cancellation.
+- Expand command-line functionality to submit orders and display book/trade activity.
+- Consider richer reporting and additional order-book queries.
+- Evaluate alternative price-level data structures and benchmark insertion, cancellation, and matching performance.
+- Explore persistence, replay, and more advanced exchange mechanics in later stages.
 
 ## Purpose
 
-This project is a practical exercise in modern C++, algorithms, data structures, modular design, and testing, with financial exchange mechanics providing a concrete problem domain.
+This project is a practical exercise in **modern C++, algorithms, data structures, modular design, and software testing**, using financial market mechanics as a concrete problem domain.
 
-It is intentionally a simplified simulation. It does **not** implement a production exchange's complete risk controls, market rules, concurrency model, durability, or connectivity.
+It is intentionally a simplified simulation. It is **not** a production exchange and does not implement the full reliability, security, risk management, concurrency, durability, or connectivity required for real-money trading.
