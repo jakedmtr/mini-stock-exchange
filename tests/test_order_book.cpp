@@ -91,30 +91,34 @@ int main()
         return 1;
     }
 
-    // Define some orders
+
+    // Define original orders
     const Order origBid{2022, Side::Buy, 10040, 20};
     const Order origAsk{2023, Side::Sell, 10240, 50};
 
-    // Now define some orders with same IDs as the above two
-    const Order dupBid{2022, Side::Buy, 10090, 10};
-    const Order dupAsk{2023, Side::Sell, 10290, 30};
-    const bool acceptedBid = book.addOrder(dupBid);
-    const bool acceptedAsk = book.addOrder(dupAsk);
-
-    // The original orders that we will check against
+    // Insert original orders first
     if (!book.addOrder(origBid) ||
-    !book.addOrder(origAsk))
+        !book.addOrder(origAsk))
     {
-        std::cerr << "Original order insertion FAILED [intentional]\n";
+        std::cerr << "Original order insertion FAILED\n";
         return 1;
     }
 
-    // Check for duplicate IDs
+    // Define duplicate orders with the same IDs
+    const Order dupBid{2022, Side::Buy, 10090, 10};
+    const Order dupAsk{2023, Side::Sell, 10290, 30};
+
+    // Attempt to insert duplicates
+    const bool acceptedBid = book.addOrder(dupBid);
+    const bool acceptedAsk = book.addOrder(dupAsk);
+
+    // Verify both duplicates were rejected
     if (acceptedBid || acceptedAsk)
     {
         std::cerr << "Duplicate order test FAILED\n";
         return 1;
     }
+
 
     // Test for cross-side duplicate ID orders
     const Order bid5000{5000, Side::Buy, 10040, 20};

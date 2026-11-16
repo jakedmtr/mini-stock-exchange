@@ -30,6 +30,16 @@ public:
 
     [[nodiscard]] SubmissionResult submitOrder(const Order& incoming);
 
+    [[nodiscard]] const std::vector<Order>& getBids() const noexcept
+    {
+        return bids_;
+    }
+
+    [[nodiscard]] const std::vector<Order>& getAsks() const noexcept
+    {
+        return asks_;
+    }
+
 private:
     std::vector<Order> bids_;
     std::vector<Order> asks_;
