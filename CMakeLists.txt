@@ -39,6 +39,10 @@ if(BUILD_TESTING)
         tests/test_partial_fills.cpp
     )
 
+    add_executable(exchange_pt
+        tests/test_price_time.cpp
+    )
+
     target_link_libraries(exchange_tests
         PRIVATE exchange_core
     )
@@ -48,6 +52,10 @@ if(BUILD_TESTING)
     )
 
     target_link_libraries(exchange_partial
+        PRIVATE exchange_core
+    )
+
+    target_link_libraries(exchange_pt
         PRIVATE exchange_core
     )
 
@@ -69,6 +77,11 @@ if(BUILD_TESTING)
     add_test(
         NAME exchange_partial_fills
         COMMAND exchange_partial
+    )
+
+    add_test(
+        NAME exchange_price_time
+        COMMAND exchange_pt
     )
 
     set_tests_properties(exchange_cli_starts
