@@ -386,7 +386,7 @@ bool testSellMultipleLevelPricePriority()
 {
     OrderBook book;
 
-    // Add four asks to the order book
+    // Add four bids to the order book
     const Order order1{301, Side::Buy, 103, 10};
     const Order order2{302, Side::Buy, 98, 8};
     const Order order3{303, Side::Buy, 101, 12};
@@ -400,7 +400,7 @@ bool testSellMultipleLevelPricePriority()
         !book.addOrder(order3) ||
         !book.addOrder(order4))
     {
-        cerr << "TEST 5 FAIL: Order insertion failed\n";
+        cerr << "TEST 6 FAIL: Order insertion failed\n";
         return false;
     }
 
@@ -462,13 +462,13 @@ bool testSellMultipleLevelPricePriority()
 
     if (book.getBids()[0].quantity != 7 || book.getBids()[0].price_ticks != 101)
     {
-        cerr << "TEST 6 FAIL: Expected exactly five shares remaining for resting bid with ID 303 @ 101 ticks\n";
+        cerr << "TEST 6 FAIL: Expected exactly seven shares remaining for resting bid with ID 303 @ 101 ticks\n";
         passed = false;
     }
 
     if (book.getBids()[1].quantity != 8 || book.getBids()[1].price_ticks != 98)
     {
-        cerr << "TEST 6 FAIL: Expected exactly ten shares remaining for resting bid with ID 302 @ 98 ticks\n";
+        cerr << "TEST 6 FAIL: Expected exactly eight shares remaining for resting bid with ID 302 @ 98 ticks\n";
         passed = false;
     }
     
