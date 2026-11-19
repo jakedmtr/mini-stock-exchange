@@ -7,7 +7,7 @@ using std::cerr;
 
 using namespace exchange;
 
-constexpr int number_of_tests = 6;
+constexpr int number_of_tests = 7;
 
 // Test 1
 bool testBidsCorrectPTOrder()
@@ -480,6 +480,154 @@ bool testSellMultipleLevelPricePriority()
     return passed;
 }
 
+// Test 7
+bool testPartialFillPreserveFIFO()
+{
+    OrderBook book;
+
+    // Add two asks to the order book
+    const Order order1{401, Side::Sell, 100, 12};
+    const Order order2{402, Side::Sell, 100, 9};
+
+    bool passed = true;
+
+    if (
+        !book.addOrder(order1) ||
+        !book.addOrder(order2))
+    {
+        cerr << "TEST 7 FAIL: Order insertion failed\n";
+        return false;
+    }
+
+    // Submit incoming buy order
+    const Order incoming1{403, Side::Buy, 100, 5};
+    const SubmissionResult result1 = book.submitOrder(incoming1);
+    
+    // Expect:
+    //  - ID:401 only partially filled but retains priority with 7/12 shares remaining
+    //  - ID:402 is unchanged
+    //  - Incoming order is accepted and filled with exactly 1 trade
+
+    if (result1.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST 7 FAIL: Incoming order (1) not accepted\n";
+        passed = false;       
+    }
+
+    if (result1.trades.size() != 1)
+    {
+        cerr << "TEST 7 FAIL: Incorrect number of trades (incoming order 1)\n";
+        return false; // Immediately return false to prevent out-of-range errors
+    }
+
+    if (
+        result1.trades[0].buy_order_id != 403 ||
+        result1.trades[0].sell_order_id != 401 ||
+        result1.trades[0].price_ticks != 100 ||
+        result1.trades[0].quantity != 5)
+    {
+        cerr << "TEST 7 FAIL: Expected exactly one trade and/or trade details incorrect (incoming order 1)\n";
+        passed = false;  
+    }
+
+    if (book.getAsks().size() != 2)
+    {
+        cerr << "TEST 7 FAIL: Expected exactly two resting asks (incoming order 1)\n";
+        return false; // Immediately return false to prevent out-of-range errors
+    }
+
+    if (
+        book.getAsks()[0].id != 401 ||
+        book.getAsks()[0].price_ticks != 100 ||
+        book.getAsks()[0].quantity != 7 ||
+        book.getAsks()[1].id != 402 ||
+        book.getAsks()[1].price_ticks != 100 ||
+        book.getAsks()[1].quantity != 9)
+    {
+        cerr << "TEST 7 FAIL: Order or details of resting asks incorrect (incoming order 1)\n";
+        passed = false;         
+    }
+
+    if (!book.getBids().empty())
+    {
+        cerr << "TEST 7 FAIL: Expected zero resting bids (incoming order 1)\n";
+        passed = false; // Won't access getBids() by index so don't need to worry
+        // about out-of-range error arising
+    }
+
+    // Now in the same book we will submit a new incoming order to see if FIFO is still preserved
+    const Order incoming2{404, Side::Buy, 100, 10};
+    const SubmissionResult result2 = book.submitOrder(incoming2);
+
+    // Expect:
+    //  - ID:401 completely filled and removed
+    //  - ID:402 is partially filled and retains 6 shares
+    //  - Incoming order is accepted and filled with exactly 2 trades
+    //  - Exactly one resting ask in the order book (ID:402)
+
+    if (result2.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST 7 FAIL: Incoming order (2) not accepted\n";
+        passed = false;    
+    }
+
+    if (result2.trades.size() != 2)
+    {
+        cerr << "TEST 7 FAIL: Incorrect number of trades (incoming order 2)\n";
+        return false; // Immediately return false to prevent out-of-range errors
+    }
+
+    if (
+        result2.trades[0].buy_order_id != 404 ||
+        result2.trades[0].sell_order_id != 401 ||
+        result2.trades[0].price_ticks != 100 ||
+        result2.trades[0].quantity != 7 ||
+        result2.trades[1].buy_order_id != 404 ||
+        result2.trades[1].sell_order_id != 402 ||
+        result2.trades[1].price_ticks != 100 ||
+        result2.trades[1].quantity != 3)
+    {
+        cerr << "TEST 7 FAIL: Order or details of resting asks incorrect (incoming order 2)\n";
+        passed = false;      
+    }
+
+    if (book.getAsks().size() != 1)
+    {
+        cerr << "TEST 7 FAIL: Expected exactly one resting ask (incoming order 2)\n";
+        return false; // Immediately return false to prevent out-of-range errors
+    }
+
+    if (
+        book.getAsks()[0].id != 402 ||
+        book.getAsks()[0].price_ticks != 100 ||
+        book.getAsks()[0].quantity != 6)
+    {
+        cerr << "TEST 7 FAIL: Order or details of resting asks incorrect (incoming order 2)\n";
+        passed = false;   
+    }
+
+    if (!book.getBids().empty())
+    {
+        cerr << "TEST 7 FAIL: Expected zero resting bids (incoming order 2)\n";
+        passed = false; // Won't access getBids() by index so don't need to worry
+        // about out-of-range error arising
+    }
+
+    if (result1.resting_quantity != 0 ||
+        result2.resting_quantity != 0)
+    {
+        cerr << "TEST 7 FAIL: Unexpected resting quantity for incoming order 1 and/or 2\n";
+        passed = false;
+    }
+    
+    if (passed)
+    {
+        cout << "PASS [7/" << number_of_tests <<"]: testPartialFillPreserveFIFO\n";
+    }
+
+    return passed;
+}
+
 int main()
 {
     // Test 1
@@ -536,10 +684,19 @@ int main()
         }
     }
 
+    // Test 7
+    {
+        if (!testPartialFillPreserveFIFO())
+        {
+            cerr << "Price-time tests failed (testPartialFillPreserveFIFO()\n)";
+            return 1;
+        }
+    }
+
     cout << "\nAll price-time tests passed!\n";
 
     return 0;
 }
 
 
-// continue from task 4.1
+// continue from task 4: Submit buy order 403 price 100, quantity 5.
