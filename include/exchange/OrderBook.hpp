@@ -40,6 +40,8 @@ public:
         return asks_;
     }
 
+    [[nodiscard]] bool cancelOrder(OrderId id);
+
 private:
     std::vector<Order> bids_;
     std::vector<Order> asks_;
