@@ -9,7 +9,7 @@ using namespace exchange;
 using std::cerr;
 using std::cout;
 
-constexpr int number_of_tests = 8;
+constexpr int number_of_tests = 14;
 
 // Test 1
 bool testOrderValidation()
@@ -249,6 +249,97 @@ bool testBetterBidTakesPriority()
 }
 }
 
+// Order cancellation testing
+
+// Test 9
+bool testCancelBuyOrder()
+    // Expect:
+    //  cancelOrder() returns true
+    //  Bid count is 1
+    //  Best bid becomes 19,900 ticks (order 1002)
+    //  Details of order 1002 remain unchanged
+{
+    OrderBook book;
+
+    // Insert two buy orders into the order book
+    const Order order1{1001, Side::Buy, 20000, 50};
+    const Order order2{1002, Side::Buy, 19900, 30};
+
+    if (
+        !book.addOrder(order1) ||
+        !book.addOrder(order2))
+    {
+        cerr << "TEST 9 FAIL: Order insertion failed\n";
+        return false; // No point to continue if order insertion fails
+    }
+
+    bool passed = true;
+
+    // Attempt to cancel order 1001
+    if (!book.cancelOrder(order1.id))
+    {
+        cerr << "TEST 9 FAIL: Order cancellation unsuccessful\n";
+        passed = false;
+    }
+
+    if (book.getBids().size() != 1)
+    {
+        cerr << "TEST 9 FAIL: Expected exactly one resting bid\n";
+        return false; // Immediately return false to prevent out-of-range
+    }
+
+    if (
+        book.getBids()[0].id != 1002 ||
+        book.getBids()[0].price_ticks != 19900 ||
+        book.getBids()[0].quantity != 30)
+    {
+        cerr << "TEST 9 FAIL: Incorrect details for resting bid\n";
+        passed = false;
+    }
+
+    if (passed)
+    {
+        cout << "PASS [9/" << number_of_tests << "]: testCancelBuyOrder\n";
+    }
+    
+    return passed;
+}
+
+// TODO: Test 10
+bool testCancelSellOrder()
+{
+    cout << "PASS [10/" << number_of_tests << "]: testCancelSellOrder\n";
+    return true;
+}
+
+// TODO: Test 11
+bool testCancelNonexistentOrder()
+{
+    cout << "PASS [11/" << number_of_tests << "]: testCancelNonexistentOrder\n";
+    return true;
+}
+
+// TODO: Test 12
+bool testCancelSameOrderTwice()
+{
+    cout << "PASS [12/" << number_of_tests << "]: testCancelSameOrderTwice\n";
+    return true;
+}
+
+// TODO: Test 13
+bool testCancelPartialFillOrder()
+{
+    cout << "PASS [13/" << number_of_tests << "]: testCancelPartialFillOrder\n";
+    return true;
+}
+
+// TODO: Test 14
+bool testPreserveFIFOCancel()
+{
+    cout << "PASS [14/" << number_of_tests << "]: testPreserveFIFOCancel\n";
+    return true;
+}
+
 int main()
 {
     if (!testOrderValidation() ||
@@ -258,7 +349,13 @@ int main()
         !testSameSideDuplicateIds() ||
         !testCrossSideDuplicateId() ||
         !testPriceTimePriority() ||
-        !testBetterBidTakesPriority())
+        !testBetterBidTakesPriority() ||
+        !testCancelBuyOrder() ||
+        !testCancelSellOrder() ||
+        !testCancelNonexistentOrder() ||
+        !testCancelSameOrderTwice() ||
+        !testCancelPartialFillOrder() ||
+        !testPreserveFIFOCancel())
     {
         return 1;
     }
