@@ -1,8 +1,8 @@
 # Mini Stock Exchange
 
-A C++20 learning project that simulates a simplified, in-memory stock exchange. The project explores limit orders, order-book design, price–time priority, trade execution, partial fills, automated testing, and the performance trade-offs of different data structures.
+A C++20 learning project that simulates a simplified, in-memory stock exchange. The project explores limit orders, order-book design, price–time priority, trade execution, partial fills, order cancellation, automated testing, and the performance trade-offs of different data structures.
 
-> **Status:** Work in progress — This is an educational simulation, not a production trading system. It does not connect to a real exchange or handle real money.
+> **Status:** Work in progress (implemented through Lesson 8: Order Cancellation). This is an educational simulation, not a production trading system. It does not connect to a real exchange or handle real money.
 
 ## Implemented so far
 
@@ -15,7 +15,8 @@ A C++20 learning project that simulates a simplified, in-memory stock exchange. 
 - **Order submission:** `submitOrder()` validates an incoming order, executes eligible trades, and places any unfilled remainder in the book.
 - **Partial fills:** An incoming order can partially fill a resting order, or be partially filled itself. Remaining quantities are preserved.
 - **Multiple executions:** One incoming order can match several resting orders, in price–time priority order, until it is filled or no crossing price remains.
-- **Tests:** Separate C++ test programs cover order-book operations, basic matching, and the Lesson 6 submission/partial-fill scenarios.
+- **Order cancellation (Lesson 8):** `cancelOrder(OrderId)` removes an active resting buy or sell order by its unique ID, including the unfilled remainder of a partially executed order. Unknown, already removed, or fully executed IDs cannot be cancelled.
+- **Tests:** Standalone C++ test programs cover order-book operations, matching, partial fills, price–time priority, and cancellation (including FIFO preservation after cancellation).
 
 ## How matching works
 
@@ -50,6 +51,7 @@ Each `Trade` records the **buy order ID**, **sell order ID**, **execution price 
 - **`submitOrder()`** is the submission-and-matching workflow, including partial fills and multiple trades.
 - **`addOrder()`** directly inserts a valid order into the book **without matching**. It remains useful for populating the book in tests.
 - **`tryExecuteFullMatch()`** remains a narrower helper: it attempts at most one trade and requires the incoming and resting quantities to be equal. It returns `std::nullopt` if no full match can be made.
+- **`cancelOrder(OrderId id)`** removes a currently resting order on either side of the book and returns `true` if one was found and erased, or `false` otherwise. No trade is generated.
 
 The equal-quantity restriction applies to `tryExecuteFullMatch()`, **not** to `submitOrder()`.
 
@@ -108,6 +110,21 @@ Resting remainder: 2 units
 ```
 
 The incoming buy does **not** execute against the ask at 102 ticks because that exceeds its 101-tick limit. Its remaining 2 units rest as a bid at 101 ticks. The quantity is conserved: **7 submitted = 2 executed + 3 executed + 2 resting**.
+
+## Order cancellation (Lesson 8)
+
+A participant can cancel an active limit order by its **unique order ID**, whether it is resting on the bid side or the ask side. Cancellation removes the entire **remaining** quantity; it does not change or reverse any trades already executed.
+
+`cancelOrder(OrderId id)` searches the bid vector and then the ask vector for the matching ID. If found, it erases that order and returns `true`. If neither side contains the ID, it returns `false` and leaves the order book unchanged.
+
+- **Fully unfilled order:** Its entire resting quantity is removed.
+- **Partially filled order:** Only the unexecuted remainder is removed; earlier trades remain valid.
+- **Unknown, already cancelled, or fully executed ID:** Returns `false`, because no corresponding active resting order remains.
+- **Price–time priority:** Surviving orders retain their existing relative order; cancellation does not re-sort the book.
+
+For example, submitting a sell for 100 units at 20,100 ticks and then a buy for 40 units at the same limit creates one trade for 40 units and leaves 60 units resting on the ask side. Cancelling the sell order's ID then removes those remaining 60 units, without reversing the 40-unit trade.
+
+The implementation uses `std::find_if` to locate an ID and `std::vector::erase` to remove it. With the current vector-based order book, cancellation has **O(n) worst-case time complexity**, including lookup and the elements shifted by erasure.
 
 ## Project structure
 
@@ -173,7 +190,9 @@ The Lesson 6 partial-fill test program is built as **`exchange_partial`** and re
 
 Test scenarios include invalid and duplicate submissions, non-crossing orders, full fills on either side, partially filled resting orders, multiple executions, FIFO matching at equal prices, and matching across several price levels.
 
-**Testing note:** Some Lesson 6 scenarios have been checked by inspecting printed order-book and trade details. Those checks should be converted into explicit assertions so that failures are detected automatically. Tests that inspect the first element of an order vector should also verify the expected size before accessing it.
+The **Lesson 8 cancellation tests** in `tests/test_order_book.cpp` also cover cancelling bids and asks, rejecting unknown IDs, rejecting repeated cancellations, cancelling a partially filled resting order, and preserving FIFO matching order after an intermediate order is cancelled. The uploaded test file contains 14 test functions in total, including these six cancellation scenarios.
+
+**Testing note:** Some Lesson 6 scenarios have been checked by inspecting printed order-book and trade details. Those checks should be converted into explicit assertions so that failures are detected automatically. Tests that inspect the first element of an order vector should also verify the expected size before accessing it. In the reviewed Lesson 8 test file, `testCancelPartialFillOrder()` should return immediately if it finds an unexpected trade-vector size before later accessing `result2.trades[0]`.
 
 ## Current implementation trade-offs
 
@@ -186,6 +205,7 @@ The order book deliberately uses sorted vectors, which keep the matching rules s
 | Insert a resting order | Append and `std::stable_sort` | O(n log n) |
 | Update a partially filled best order | Modify its quantity | O(1) |
 | Remove a fully filled best order | Erase the first vector element | O(n) |
+| Cancel an active order by ID | `std::find_if` over the bids/asks, then `erase` | O(n) |
 | Match across multiple resting orders | Repeatedly inspect/update/erase the best order | Up to O(kn), for k fills, excluding final insertion |
 
 Here, `n` is the number of resting orders and `k` is the number of matched resting orders. Sorting may add O(n log n) when an incoming remainder is inserted. These are approximate upper bounds for the current approach, not performance benchmarks.
@@ -196,7 +216,7 @@ This simple design is appropriate for learning but is **not optimized for low-la
 
 - Orders and trades exist only in memory; there is no persistent storage or recovery after a restart.
 - No networking, live market-data feed, broker connection, or real exchange integration.
-- No order cancellation or order modification workflow yet.
+- Order cancellation is implemented for whole resting orders, but order modification (amend/replace) is not implemented.
 - No production exchange features such as comprehensive risk checks, market-session rules, account balances, fees, or concurrency controls.
 - The command-line application does not yet expose the full submission workflow interactively.
 - Not all test scenarios are enforced by programmatic assertions yet.
@@ -204,7 +224,8 @@ This simple design is appropriate for learning but is **not optimized for low-la
 ## Next steps
 
 - Convert the remaining printed-output checks into automated assertions and harden vector-access checks in tests.
-- Implement **order cancellation** and verify book state and priority after cancellation.
+- Harden the Lesson 8 test preconditions and simplify the `cancelOrder()` failure-return path, as identified in code review.
+- Add tests for cancellation on an empty book and for cancelling the ID of a fully executed order.
 - Expand command-line functionality to submit orders and display book/trade activity.
 - Consider richer reporting and additional order-book queries.
 - Evaluate alternative price-level data structures and benchmark insertion, cancellation, and matching performance.

@@ -339,62 +339,41 @@ SubmissionResult OrderBook::submitOrder(const Order& incoming)
 
 bool OrderBook::cancelOrder(OrderId id)
 {
-    OrderId target_id = id;
-
-    bool passed = true;
-
     // Search the bids
     auto it = std::find_if(
         bids_.begin(),
         bids_.end(),
-        [target_id](const Order& order)
+        [id](const Order& order)
         {
-            return order.id == target_id;
+            return order.id == id;
         }
     );
 
     // If found, remove the order and report success
     if (it != bids_.end())
     {
-        cout << "Order: " << it->id << " cancelled\n";
         bids_.erase(it);
         return true;
-    }
-    else
-    {
-        cout << "Order not found\n";
-        passed = false;
     }
 
     // Search the asks
     auto it2 = std::find_if(
         asks_.begin(),
         asks_.end(),
-        [target_id](const Order& order)
+        [id](const Order& order)
         {
-            return order.id == target_id;
+            return order.id == id;
         }
     );
 
     // If found, remove the order and report success
     if (it2 != asks_.end())
     {
-        cout << "Order: " << it2->id << " cancelled\n";
         asks_.erase(it2);
         return true;
     }
-    else
-    {
-        cout << "Order not found\n";
-        passed = false;
-    }
 
-    // Report failure if neither side contains the ID
-    if (!passed)
-    {
-        cout << "Error: Order not found\n";
-        return passed;
-    }
+    return false;
 }
 
 } // namespace exchange
