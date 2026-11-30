@@ -145,7 +145,85 @@ bool testNonCrossingOrders()
 
 // Test 3: Price priority across multiple levels
 bool testMultiplePriceLevels()
+    // Expected: Buy order accepted, Order 31 should remain with qty 2
+    // 3 trades execute each with buy id 34
+    // incoming order has no residual qty
 {
+    constexpr int test_number = 3;
+    OrderBook book;
+
+    // Insert new sell orders
+    const Order order1{31, Side::Sell, 105, 4};
+    const Order order2{32, Side::Sell, 101, 5};
+    const Order order3{33, Side::Sell, 103, 6};
+
+    if (!book.addOrder(order1) ||
+        !book.addOrder(order2) ||
+        !book.addOrder(order3))
+    {
+        cerr << "TEST "<< test_number << " FAIL: Order insertion failure\n";
+        return false;    
+    }
+    
+    // Submit a buy order
+    const SubmissionResult result = book.submitOrder({34, Side::Buy, 105, 13});
+
+    if (result.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Buy order not accepted\n";
+        return false;           
+    }
+
+    if (result.trades.size() != 3)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected exactly three trades\n";
+        return false;   
+    }
+
+    if (result.trades[0].buy_order_id != 34 ||
+        result.trades[0].price_ticks != 101 ||
+        result.trades[0].quantity != 5 ||
+        result.trades[1].buy_order_id != 34 ||
+        result.trades[1].price_ticks != 103 ||
+        result.trades[1].quantity != 6 ||
+        result.trades[2].buy_order_id != 34 ||
+        result.trades[2].price_ticks != 105 ||
+        result.trades[2].quantity != 2)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Incorrect trades details\n";
+        return false;          
+    }
+
+    if (result.resting_quantity != 0)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected zero resting quantity\n";
+        return false;  
+    }
+
+    if (book.getAsks().size() != 1)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected exactly one resting ask\n";
+        return false;  
+    }
+
+    const Order ask = book.getAsks().front();
+
+    if (ask.id != 31 ||
+        ask.price_ticks != 105 ||
+        ask.quantity != 2)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Incorrect details for ask order 31\n";
+        return false;  
+    }
+
+    // Confirm buy order book is empty (i.e. order was fulfilled)
+    if (!book.getBids().empty())
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected empty bids order book\n";
+        return false;  
+    }
+
+    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testMultiplePriceLevels\n";
     return true;
 }
 
