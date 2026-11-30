@@ -2,7 +2,7 @@
 
 A C++20 learning project that simulates a simplified, in-memory stock exchange. The project explores limit orders, order-book design, price–time priority, trade execution, partial fills, order cancellation, automated testing, and the performance trade-offs of different data structures.
 
-> **Status:** Work in progress (implemented through Lesson 8: Order Cancellation). This is an educational simulation, not a production trading system. It does not connect to a real exchange or handle real money.
+> **Status:** Work in progress. This is an educational simulation, not a production trading system. It does not connect to a real exchange or handle real money.
 
 ## Implemented so far
 
@@ -15,8 +15,9 @@ A C++20 learning project that simulates a simplified, in-memory stock exchange. 
 - **Order submission:** `submitOrder()` validates an incoming order, executes eligible trades, and places any unfilled remainder in the book.
 - **Partial fills:** An incoming order can partially fill a resting order, or be partially filled itself. Remaining quantities are preserved.
 - **Multiple executions:** One incoming order can match several resting orders, in price–time priority order, until it is filled or no crossing price remains.
-- **Order cancellation (Lesson 8):** `cancelOrder(OrderId)` removes an active resting buy or sell order by its unique ID, including the unfilled remainder of a partially executed order. Unknown, already removed, or fully executed IDs cannot be cancelled.
+- **Order cancellation:** `cancelOrder(OrderId)` removes an active resting buy or sell order by its unique ID, including the unfilled remainder of a partially executed order. Unknown, already removed, or fully executed IDs cannot be cancelled.
 - **Tests:** Standalone C++ test programs cover order-book operations, matching, partial fills, price–time priority, and cancellation (including FIFO preservation after cancellation).
+- **Comprehensive regression testing:** Nine independent, automated test scenarios verify submission results, trade details, execution order, residual quantities, cancellation behaviour, and resulting order-book state.
 
 ## How matching works
 
@@ -111,7 +112,7 @@ Resting remainder: 2 units
 
 The incoming buy does **not** execute against the ask at 102 ticks because that exceeds its 101-tick limit. Its remaining 2 units rest as a bid at 101 ticks. The quantity is conserved: **7 submitted = 2 executed + 3 executed + 2 resting**.
 
-## Order cancellation (Lesson 8)
+## Order cancellation
 
 A participant can cancel an active limit order by its **unique order ID**, whether it is resting on the bid side or the ask side. Cancellation removes the entire **remaining** quantity; it does not change or reverse any trades already executed.
 
@@ -145,7 +146,9 @@ mini-stock-exchange/
 └── tests/
     ├── test_order_book.cpp
     ├── test_matching.cpp
-    └── test_partial_fills.cpp
+    ├── test_partial_fills.cpp
+    ├── test_price_time.cpp
+    └── test_comprehensive.cpp
 ```
 
 - **`exchange_core`** is the reusable library containing the order-book and matching logic.
@@ -182,7 +185,7 @@ Run all CMake-registered tests:
 ctest --test-dir build --output-on-failure
 ```
 
-The Lesson 6 partial-fill test program is built as **`exchange_partial`** and registered with CTest as **`exchange_partial_fills`**. It can also be run directly:
+The partial-fill test program is built as **`exchange_partial`** and registered with CTest as **`exchange_partial_fills`**. It can also be run directly:
 
 ```bash
 ./build/exchange_partial
@@ -190,9 +193,35 @@ The Lesson 6 partial-fill test program is built as **`exchange_partial`** and re
 
 Test scenarios include invalid and duplicate submissions, non-crossing orders, full fills on either side, partially filled resting orders, multiple executions, FIFO matching at equal prices, and matching across several price levels.
 
-The **Lesson 8 cancellation tests** in `tests/test_order_book.cpp` also cover cancelling bids and asks, rejecting unknown IDs, rejecting repeated cancellations, cancelling a partially filled resting order, and preserving FIFO matching order after an intermediate order is cancelled. The uploaded test file contains 14 test functions in total, including these six cancellation scenarios.
+The **cancellation tests** in `tests/test_order_book.cpp` also cover cancelling bids and asks, rejecting unknown IDs, rejecting repeated cancellations, cancelling a partially filled resting order, and preserving FIFO matching order after an intermediate order is cancelled. The test file contained 14 test functions in total, including these six cancellation scenarios.
 
-**Testing note:** Some Lesson 6 scenarios have been checked by inspecting printed order-book and trade details. Those checks should be converted into explicit assertions so that failures are detected automatically. Tests that inspect the first element of an order vector should also verify the expected size before accessing it. In the reviewed Lesson 8 test file, `testCancelPartialFillOrder()` should return immediately if it finds an unexpected trade-vector size before later accessing `result2.trades[0]`.
+### Comprehensive unit testing
+
+`tests/test_comprehensive.cpp` adds nine deterministic regression scenarios:
+
+| Test | Behaviour verified |
+| --- | --- |
+| Exact price crossing | Equal buy and sell limits execute a complete trade at the resting price. |
+| Non-crossing orders | Valid orders rest without trading; both sides retain their expected prices and quantities. |
+| Multiple price levels | Better prices execute first, regardless of arrival order; trade IDs and quantities are verified. |
+| FIFO after partial fills | A partially executed resting order retains priority over later orders at the same price. |
+| Incoming residual quantity | The unfilled remainder rests at the incoming limit price, not the execution price. |
+| Rejected submissions preserve state | Invalid quantities and duplicate active IDs are rejected without producing trades or leaving unintended orders; subsequent valid matching succeeds. |
+| Cancellation after partial execution | Cancelling a partially filled order removes its remainder while preserving the other resting order. |
+| Unsuccessful cancellation | Unknown and already cancelled IDs return `false`; unrelated orders remain intact. |
+| Multi-operation state integrity | Consecutive buy and sell submissions preserve expected trade details, residual quantities, and final best bid/ask. |
+
+Each test creates its own `OrderBook`, checks setup operations, verifies the relevant `SubmissionResult` fields and order-book contents, and reports a diagnostic on failure. Trade counts and order counts are checked before accessing elements. The standalone test program returns a nonzero exit code if a test fails.
+
+The comprehensive test suite is configured as `comprehensive_tests` in the build instructions. Run it directly if using that target name:
+
+```bash
+./build/comprehensive_tests
+```
+
+All nine comprehensive scenarios passed. Passing these tests provides regression coverage for the specified behaviours, but does not prove correctness for every possible input or sequence of operations.
+
+**Testing note:** Earlier reviews identified printed-output checks and unsafe element access in some legacy tests. Their current status has not been verified against the latest versions of those files. The new comprehensive suite uses explicit checks rather than relying on manual inspection.
 
 ## Current implementation trade-offs
 
@@ -219,13 +248,13 @@ This simple design is appropriate for learning but is **not optimized for low-la
 - Order cancellation is implemented for whole resting orders, but order modification (amend/replace) is not implemented.
 - No production exchange features such as comprehensive risk checks, market-session rules, account balances, fees, or concurrency controls.
 - The command-line application does not yet expose the full submission workflow interactively.
-- Not all test scenarios are enforced by programmatic assertions yet.
+- The deterministic regression suite is not exhaustive; extreme numerical values, randomised operation sequences, and large-book stress tests remain areas for further coverage. Legacy test coverage and safety should also be reviewed.
 
 ## Next steps
 
-- Convert the remaining printed-output checks into automated assertions and harden vector-access checks in tests.
-- Harden the Lesson 8 test preconditions and simplify the `cancelOrder()` failure-return path, as identified in code review.
-- Add tests for cancellation on an empty book and for cancelling the ID of a fully executed order.
+- Review legacy tests for any remaining printed-output checks and unsafe vector access; revisit earlier cancellation code-review findings where applicable.
+- Expand regression coverage for cancellation on an empty book, fully executed IDs, numerical boundaries, and randomised operation sequences where not already covered.
+- As the test suite grows, consider extracting reusable verification helpers to reduce duplication.
 - Expand command-line functionality to submit orders and display book/trade activity.
 - Consider richer reporting and additional order-book queries.
 - Evaluate alternative price-level data structures and benchmark insertion, cancellation, and matching performance.
