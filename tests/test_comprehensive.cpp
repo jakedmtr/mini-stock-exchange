@@ -70,7 +70,76 @@ bool testExactPriceCrossing()
 
 // Test 2: Non-crossing orders
 bool testNonCrossingOrders()
+    // Expected: submission accepted but no trades, buy qty 6 rests in book
+    // one buy order and one sell order remain
+    // best bid = 99 and best ask = 100
 {
+    constexpr int test_number = 2;
+    OrderBook book;
+
+    // Insert sell order
+    const Order order{11, Side::Sell, 100, 5};
+
+    if (!book.addOrder(order))
+    {
+        cerr << "TEST "<< test_number << " FAIL: Order insertion failure\n";
+        return false;  
+    }
+
+    // Submit buy order
+    const SubmissionResult result = book.submitOrder({21, Side::Buy, 99, 6});
+
+    if (result.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected order 21 to be accepted\n";
+        return false;
+    }
+
+    if (!result.trades.empty())
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected zero trades\n";
+        return false;
+    }
+
+    if (book.getBids().size() != 1)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected exactly one resting buy order in book\n";
+        return false;
+    }
+
+    const Order bid = book.getBids().front();
+
+    if (bid.id != 21 ||
+        bid.price_ticks != 99 ||
+        bid.quantity != 6)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Resting buy order details incorrect\n";
+        return false;
+    }
+
+    if (book.getAsks().size() != 1)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected exactly one resting sell order in book\n";
+        return false;
+    }
+
+    const Order ask = book.getAsks().front();
+
+    if (ask.id != 11 ||
+        ask.price_ticks != 100 ||
+        ask.quantity != 5)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Resting sell order details incorrect\n";
+        return false;
+    }
+
+    if (result.resting_quantity != 6)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected resting quantity of 6\n";
+        return false;
+    }
+
+    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testNonCrossingOrders\n";
     return true;
 }
 
