@@ -589,7 +589,6 @@ bool testRejectedSubmissionIntegrity()
     return true;
 }
 
-
 // Test 7: Cancellation after partial execution
 bool testCancelPartiallyFilledOrder()
     // Expect: Buy order 73 accepted, matches sell order 71 for 4 shares
@@ -602,8 +601,133 @@ bool testCancelPartiallyFilledOrder()
     constexpr int test_number = 7;
     OrderBook book;
 
-    cout << "PASS ["<<test_number << "/" << number_of_tests << "]: testCancelPartiallyFilledOrder\n";
-    return true; 
+    // Insert two sell orders at the same price
+    const Order order1{71, Side::Sell, 100, 10};
+    const Order order2{72, Side::Sell, 100, 7};
+
+    if (!book.addOrder(order1) ||
+        !book.addOrder(order2))
+    {
+        cerr << "TEST " << test_number << " FAIL: Order insertion failure\n";
+        return false;
+    }
+
+    // Submit a buy order to partially fill order 71
+    const SubmissionResult result1 = book.submitOrder({73, Side::Buy, 100, 4});
+
+    if (result1.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST " << test_number << " FAIL: Buy order 73 not accepted\n";
+        return false;
+    }
+
+    if (result1.trades.size() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected exactly one trade for buy order 73\n";
+        return false;
+    }
+
+    const Trade& trade1 = result1.trades[0];
+
+    if (trade1.buy_order_id != 73 ||
+        trade1.sell_order_id != 71 ||
+        trade1.price_ticks != 100 ||
+        trade1.quantity != 4)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect trade details for buy order 73\n";
+        return false;
+    }
+
+    if (result1.resting_quantity != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected zero resting quantity for buy order 73\n";
+        return false;
+    }
+
+    // Verify that order 71 is partially filled
+    if (book.getAsks().size() != 2)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected exactly two resting asks\n";
+        return false;
+    }
+
+    const Order ask1 = book.getAsks().front();
+
+    if (ask1.id != 71 ||
+        ask1.price_ticks != 100 ||
+        ask1.quantity != 6)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect remaining quantity for order 71\n";
+        return false;
+    }
+
+    // Cancel the partially filled order
+    if (!book.cancelOrder(71))
+    {
+        cerr << "TEST " << test_number << " FAIL: Cancellation of order 71 failed\n";
+        return false;
+    }
+
+    // Verify that only order 72 remains
+    if (book.getAsks().size() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected exactly one resting ask after cancellation\n";
+        return false;
+    }
+
+    const Order ask2 = book.getAsks().front();
+
+    if (ask2.id != 72 ||
+        ask2.price_ticks != 100 ||
+        ask2.quantity != 7)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect details for remaining ask 72\n";
+        return false;
+    }
+
+    // Submit another buy order
+    const SubmissionResult result2 = book.submitOrder({74, Side::Buy, 100, 7});
+
+    if (result2.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST " << test_number << " FAIL: Buy order 74 not accepted\n";
+        return false;
+    }
+
+    if (result2.trades.size() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected exactly one trade for buy order 74\n";
+        return false;
+    }
+
+    const Trade& trade2 = result2.trades[0];
+
+    if (trade2.buy_order_id != 74 ||
+        trade2.sell_order_id != 72 ||
+        trade2.price_ticks != 100 ||
+        trade2.quantity != 7)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect trade details for buy order 74\n";
+        return false;
+    }
+
+    if (result2.resting_quantity != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected zero resting quantity for buy order 74\n";
+        return false;
+    }
+
+    // Verify both sides of the order book are empty
+    if (!book.getBids().empty() || !book.getAsks().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected empty order book\n";
+        return false;
+    }
+
+    cout << "PASS [" << test_number << "/" << number_of_tests
+         << "]: testCancelPartiallyFilledOrder\n";
+
+    return true;
 }
 
 // Test 8: Unsuccessful cancellation preserves state
@@ -617,9 +741,96 @@ bool testUnsuccessfulCancellation()
 {
     constexpr int test_number = 8;
     OrderBook book;
-     
-    cout << "PASS ["<<test_number << "/" << number_of_tests << "]: testUnsuccessfulCancellation\n";
-    return true; 
+
+    // Insert a sell order and a non-crossing buy order
+    const Order order1{81, Side::Sell, 100, 5};
+    const Order order2{82, Side::Buy, 90, 3};
+
+    if (!book.addOrder(order1) ||
+        !book.addOrder(order2))
+    {
+        cerr << "TEST " << test_number << " FAIL: Order insertion failure\n";
+        return false;
+    }
+
+    // Attempt to cancel a nonexistent order
+    if (book.cancelOrder(999))
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected cancellation of order 999 to fail\n";
+        return false;
+    }
+
+    // Verify that the unsuccessful cancellation did not modify the book
+    if (book.getBids().size() != 1 ||
+        book.getAsks().size() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Order book modified after unsuccessful cancellation\n";
+        return false;
+    }
+
+    const Order bid1 = book.getBids().front();
+    const Order ask1 = book.getAsks().front();
+
+    if (bid1.id != 82 ||
+        bid1.price_ticks != 90 ||
+        bid1.quantity != 3 ||
+        ask1.id != 81 ||
+        ask1.price_ticks != 100 ||
+        ask1.quantity != 5)
+    {
+        cerr << "TEST " << test_number << " FAIL: Order details changed after unsuccessful cancellation\n";
+        return false;
+    }
+
+    // Cancel existing sell order 81
+    if (!book.cancelOrder(81))
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected cancellation of order 81 to succeed\n";
+        return false;
+    }
+
+    // Verify that order 81 was removed
+    if (!book.getAsks().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected empty asks order book\n";
+        return false;
+    }
+
+    // Attempt to cancel order 81 again
+    if (book.cancelOrder(81))
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected second cancellation of order 81 to fail\n";
+        return false;
+    }
+
+    // Verify that the remaining buy order is unchanged
+    if (book.getBids().size() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected exactly one resting bid\n";
+        return false;
+    }
+
+    const Order bid2 = book.getBids().front();
+
+    if (bid2.id != 82 ||
+        bid2.price_ticks != 90 ||
+        bid2.quantity != 3)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect details for remaining bid 82\n";
+        return false;
+    }
+
+    // Verify no sell orders remain
+    if (!book.getAsks().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Unexpected resting ask after cancellation\n";
+        return false;
+    }
+
+    cout << "PASS [" << test_number << "/" << number_of_tests
+         << "]: testUnsuccessfulCancellation\n";
+
+    return true;
 }
 
 // Test 9: Multi-operation state integrity
@@ -637,27 +848,166 @@ bool testBookStateIntegrity()
     constexpr int test_number = 9;
     OrderBook book;
 
-    cout << "PASS ["<<test_number << "/" << number_of_tests << "]: testBookStateIntegrity\n";
-    return true; 
+    // Insert initial buy and sell orders
+    const Order order1{91, Side::Buy, 99, 8};
+    const Order order2{92, Side::Sell, 101, 7};
+
+    if (!book.addOrder(order1) ||
+        !book.addOrder(order2))
+    {
+        cerr << "TEST " << test_number << " FAIL: Order insertion failure\n";
+        return false;
+    }
+
+    // Submit buy order 93 to match sell order 92
+    const SubmissionResult result1 = book.submitOrder({93, Side::Buy, 101, 10});
+
+    if (result1.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST " << test_number << " FAIL: Buy order 93 not accepted\n";
+        return false;
+    }
+
+    if (result1.trades.size() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected exactly one trade for buy order 93\n";
+        return false;
+    }
+
+    const Trade& trade1 = result1.trades[0];
+
+    if (trade1.buy_order_id != 93 ||
+        trade1.sell_order_id != 92 ||
+        trade1.price_ticks != 101 ||
+        trade1.quantity != 7)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect trade details for buy order 93\n";
+        return false;
+    }
+
+    if (result1.resting_quantity != 3)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected resting quantity of 3 for buy order 93\n";
+        return false;
+    }
+
+    // Verify that order 93 rests in the book
+    if (book.getBids().size() != 2)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected exactly two resting bids\n";
+        return false;
+    }
+
+    if (!book.getAsks().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected empty asks order book after first match\n";
+        return false;
+    }
+
+    const Order bid1 = book.getBids().front();
+
+    if (bid1.id != 93 ||
+        bid1.price_ticks != 101 ||
+        bid1.quantity != 3)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect details for resting bid 93\n";
+        return false;
+    }
+
+    // Submit sell order 94 to match the remaining quantity of order 93
+    const SubmissionResult result2 = book.submitOrder({94, Side::Sell, 100, 5});
+
+    if (result2.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST " << test_number << " FAIL: Sell order 94 not accepted\n";
+        return false;
+    }
+
+    if (result2.trades.size() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected exactly one trade for sell order 94\n";
+        return false;
+    }
+
+    const Trade& trade2 = result2.trades[0];
+
+    if (trade2.buy_order_id != 93 ||
+        trade2.sell_order_id != 94 ||
+        trade2.price_ticks != 101 ||
+        trade2.quantity != 3)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect trade details for sell order 94\n";
+        return false;
+    }
+
+    if (result2.resting_quantity != 2)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected resting quantity of 2 for sell order 94\n";
+        return false;
+    }
+
+    // Verify exactly one resting bid and one resting ask remain
+    if (book.getBids().size() != 1 ||
+        book.getAsks().size() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected one bid and one ask in final book\n";
+        return false;
+    }
+
+    const Order bid2 = book.getBids().front();
+    const Order ask = book.getAsks().front();
+
+    // Verify that original buy order 91 remains unchanged
+    if (bid2.id != 91 ||
+        bid2.price_ticks != 99 ||
+        bid2.quantity != 8)
+    {
+        cerr << "TEST " << test_number << " FAIL: Original buy order 91 was modified\n";
+        return false;
+    }
+
+    // Verify that sell order 94 rests with the correct remaining quantity
+    if (ask.id != 94 ||
+        ask.price_ticks != 100 ||
+        ask.quantity != 2)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect details for resting ask 94\n";
+        return false;
+    }
+
+    cout << "PASS [" << test_number << "/" << number_of_tests
+         << "]: testBookStateIntegrity\n";
+
+    return true;
 }
+
 
 } // namespace end
 
+
 int main()
 {
-    if (!testExactPriceCrossing() ||
-        !testNonCrossingOrders() ||
-        !testMultiplePriceLevels() ||
-        !testFIFOAfterPartialFills() ||
-        !testIncomingResidualQuantity() ||
-        !testRejectedSubmissionIntegrity() ||
-        !testCancelPartiallyFilledOrder() ||
-        !testUnsuccessfulCancellation() ||
-        !testBookStateIntegrity())
+    int passed = 0;
+
+    passed += testExactPriceCrossing();
+    passed += testNonCrossingOrders();
+    passed += testMultiplePriceLevels();
+    passed += testFIFOAfterPartialFills();
+    passed += testIncomingResidualQuantity();
+    passed += testRejectedSubmissionIntegrity();
+    passed += testCancelPartiallyFilledOrder();
+    passed += testUnsuccessfulCancellation();
+    passed += testBookStateIntegrity();
+
+    std::cout << "\nTest results: "
+              << passed << "/" << number_of_tests
+              << " passed\n";
+
+    if (passed != number_of_tests)
     {
         return 1;
     }
 
-    std::cout << "\nAll comprehensive tests passed!\n";
+    std::cout << "All comprehensive tests passed!\n";
     return 0;
 }
