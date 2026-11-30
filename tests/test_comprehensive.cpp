@@ -170,7 +170,7 @@ bool testMultiplePriceLevels()
 
     if (result.status != SubmissionStatus::Accepted)
     {
-        cerr << "TEST "<< test_number << " FAIL: Buy order not accepted\n";
+        cerr << "TEST "<< test_number << " FAIL: Buy order 34 not accepted\n";
         return false;           
     }
 
@@ -180,15 +180,22 @@ bool testMultiplePriceLevels()
         return false;   
     }
 
-    if (result.trades[0].buy_order_id != 34 ||
-        result.trades[0].price_ticks != 101 ||
-        result.trades[0].quantity != 5 ||
-        result.trades[1].buy_order_id != 34 ||
-        result.trades[1].price_ticks != 103 ||
-        result.trades[1].quantity != 6 ||
-        result.trades[2].buy_order_id != 34 ||
-        result.trades[2].price_ticks != 105 ||
-        result.trades[2].quantity != 2)
+    const Trade& trade1 = result.trades[0];
+    const Trade& trade2 = result.trades[1];
+    const Trade& trade3 = result.trades[2];
+
+    if (trade1.buy_order_id != 34 ||
+        trade1.sell_order_id != 32 ||
+        trade1.price_ticks != 101 ||
+        trade1.quantity != 5 ||
+        trade2.buy_order_id != 34 ||
+        trade2.sell_order_id != 33 ||
+        trade2.price_ticks != 103 ||
+        trade2.quantity != 6 ||
+        trade3.buy_order_id != 34 ||
+        trade3.sell_order_id != 31 ||
+        trade3.price_ticks != 105 ||
+        trade3.quantity != 2)
     {
         cerr << "TEST "<< test_number << " FAIL: Incorrect trades details\n";
         return false;          
@@ -229,8 +236,150 @@ bool testMultiplePriceLevels()
 
 // Test 4: FIFO after partial fills
 bool testFIFOAfterPartialFills()
+    // Expect: Buy 43 matches order 41 for 6 shares
+    // Buy 44 matches order 41 for 4 shares, then order 42 for 3 shares
+    // Order 41 is removed and order 42 remains with 5 shares
+    // Buy order 45 should match order 42 for the remaining 5 shares
 {
-    return true;
+    constexpr int test_number = 4;
+    OrderBook book;
+
+    // Insert new sell orders with the same price
+    const Order order1{41, Side::Sell, 100, 10};
+    const Order order2{42, Side::Sell, 100, 8};
+
+    if (!book.addOrder(order1) ||
+        !book.addOrder(order2))
+    {
+        cerr << "TEST "<< test_number << " FAIL: Order insertion failure\n";
+        return false;    
+    }
+
+    // Submit a buy order
+    const SubmissionResult result1 = book.submitOrder({43, Side::Buy, 100, 6});
+
+    if (result1.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Buy order 43 not accepted\n";
+        return false;           
+    }
+
+    if (result1.trades.size() != 1)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected exactly one trade for buy order 43\n";
+        return false;    
+    }
+
+    const Trade& trade1 = result1.trades[0];
+
+    if (trade1.buy_order_id != 43 ||
+        trade1.sell_order_id != 41 ||
+        trade1.price_ticks != 100 ||
+        trade1.quantity != 6)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Incorrect trade details for buy order 43\n";
+        return false;   
+    }
+
+    // Submit a second buy order
+    const SubmissionResult result2 = book.submitOrder({44, Side::Buy, 100, 7});
+
+    if (result2.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Buy order 44 not accepted\n";
+        return false;           
+    }
+
+    if (result2.trades.size() != 2)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected exactly two trades for buy order 44\n";
+        return false;    
+    }
+
+    const Trade& trade2 = result2.trades[0];
+    const Trade& trade3 = result2.trades[1];
+
+    if (trade2.buy_order_id != 44 ||
+        trade2.sell_order_id != 41 ||
+        trade2.price_ticks != 100 ||
+        trade2.quantity != 4 ||
+        trade3.buy_order_id != 44 ||
+        trade3.sell_order_id != 42 ||
+        trade3.price_ticks != 100 ||
+        trade3.quantity != 3)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Incorrect trade details for buy order 44\n";
+        return false;   
+    }
+
+    if (book.getAsks().size() != 1)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected exactly one resting ask in order book\n";
+        return false;           
+    }
+
+    const Order ask = book.getAsks().front();
+
+    if (ask.id != 42 ||
+        ask.price_ticks != 100 ||
+        ask.quantity != 5)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Incorrect details for resting ask 42\n";
+        return false;         
+    }
+
+    // Submit one more buy order
+    const SubmissionResult result3 = book.submitOrder({45, Side::Buy, 100, 5});
+
+    if (result3.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Buy order 45 not accepted\n";
+        return false;           
+    }
+    
+    if (result3.trades.size() != 1)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected exactly one trade for buy order 45\n";
+        return false;  
+    }
+
+    const Trade& trade4 = result3.trades[0];
+
+    if (trade4.buy_order_id != 45 ||
+        trade4.sell_order_id != 42 ||
+        trade4.price_ticks != 100 ||
+        trade4.quantity != 5)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Incorrect details for buy order 45 trade\n";
+        return false;  
+    }
+
+    // All three buy orders should have been completely filled
+    if (result1.resting_quantity != 0 ||
+        result2.resting_quantity != 0 ||
+        result3.resting_quantity != 0)
+    {
+        cerr << "TEST " << test_number
+            << " FAIL: Unexpected resting quantity\n";
+        return false;
+    }
+
+    // Check that all bids have been filled
+    if (!book.getBids().empty())
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected empty bids order book\n";
+        return false;          
+    }
+
+    // Check that all asks have been filled
+    if (!book.getAsks().empty())
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected empty asks order book\n";
+        return false;          
+    }
+
+    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testFIFOAfterPartialFills\n";
+    return true;   
 }
 
 // Test 5: Incoming order has residual quantity
