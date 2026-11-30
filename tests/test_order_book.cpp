@@ -573,7 +573,7 @@ bool testCancelPartialFillOrder()
     return passed;
 }
 
-// TODO: Test 14
+// Test 14
 bool testPreserveFIFOCancel()
     // Expect:
     //  Order 1001 is filled

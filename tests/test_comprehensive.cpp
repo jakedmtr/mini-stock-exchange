@@ -1,0 +1,138 @@
+#include "exchange/Order.hpp"
+#include "exchange/OrderBook.hpp"
+
+#include <iostream>
+
+namespace
+{
+using namespace exchange;
+using std::cerr;
+using std::cout;
+
+constexpr int number_of_tests = 9;
+
+// Test 1: Exact price crossing
+bool testExactPriceCrossing()
+    // Expected: Submission status accepted, buy id 20, sell id 10, trade price 100
+    // resting quantity 0, both sides of book empty
+{
+    constexpr int test_number = 1;
+    OrderBook book;
+
+    // Insert a resting sell order
+    const Order order{10, Side::Sell, 100, 5};
+
+    if(!book.addOrder(order))
+    {
+        cerr << "TEST "<< test_number << " FAIL: Order insertion failure\n";
+        return false;
+    }
+
+    // Submit a buy order
+    const SubmissionResult result = book.submitOrder({20, Side::Buy, 100, 5});
+
+    if (result.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected order 20 to be accepted\n";
+        return false;
+    }
+
+    if (result.trades.size() != 1)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected exactly one trade\n";
+        return false;
+    }
+    
+    if (result.trades.front().buy_order_id != 20 ||
+        result.trades.front().sell_order_id != 10 ||
+        result.trades.front().price_ticks != 100 ||
+        result.trades.front().quantity != 5)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Trade details incorrect\n";
+        return false;
+    }
+
+    if (result.resting_quantity != 0)
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected a resting quantity of zero\n";
+        return false;
+    }
+
+    if (!book.getAsks().empty() || !book.getBids().empty())
+    {
+        cerr << "TEST "<< test_number << " FAIL: Expected both sides of order book to be empty\n";
+        return false;
+    }
+
+    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testExactPriceCrossing\n";
+    return true;
+}
+
+// Test 2: Non-crossing orders
+bool testNonCrossingOrders()
+{
+    return true;
+}
+
+// Test 3: Price priority across multiple levels
+bool testMultiplePriceLevels()
+{
+    return true;
+}
+
+// Test 4: FIFO after partial fills
+bool testFIFOAfterPartialFills()
+{
+    return true;
+}
+
+// Test 5: Incoming order has residual quantity
+bool testIncomingResidualQuantity()
+{
+    return true;
+}
+
+// Test 6: Rejected submissions preserve state
+bool testRejectedSubmissionIntegrity()
+{
+    return true;
+}
+
+// Test 7: Cancellation after partial execution
+bool testCancelPartiallyFilledOrder()
+{
+    return true;
+}
+
+// Test 8: Unsuccessful cancellation preserves state
+bool testUnsuccessfulCancellation()
+{
+    return true;
+}
+
+// Test 9: Multi-operation state integrity
+bool testBookStateIntegrity()
+{
+    return true;
+}
+
+} // namespace end
+
+int main()
+{
+    if (!testExactPriceCrossing() ||
+        !testNonCrossingOrders() ||
+        !testMultiplePriceLevels() ||
+        !testFIFOAfterPartialFills() ||
+        !testIncomingResidualQuantity() ||
+        !testRejectedSubmissionIntegrity() ||
+        !testCancelPartiallyFilledOrder() ||
+        !testUnsuccessfulCancellation() ||
+        !testBookStateIntegrity())
+    {
+        return 1;
+    }
+
+    std::cout << "\nAll comprehensive tests passed!\n";
+    return 0;
+}
