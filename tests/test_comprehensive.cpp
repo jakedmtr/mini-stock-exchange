@@ -64,7 +64,7 @@ bool testExactPriceCrossing()
         return false;
     }
 
-    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testExactPriceCrossing\n";
+    cout << "PASS ["<<test_number << "/" << number_of_tests << "]: testExactPriceCrossing\n";
     return true;
 }
 
@@ -139,7 +139,7 @@ bool testNonCrossingOrders()
         return false;
     }
 
-    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testNonCrossingOrders\n";
+    cout << "PASS ["<<test_number << "/" << number_of_tests << "]: testNonCrossingOrders\n";
     return true;
 }
 
@@ -230,7 +230,7 @@ bool testMultiplePriceLevels()
         return false;  
     }
 
-    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testMultiplePriceLevels\n";
+    cout << "PASS ["<<test_number << "/" << number_of_tests << "]: testMultiplePriceLevels\n";
     return true;
 }
 
@@ -377,7 +377,7 @@ bool testFIFOAfterPartialFills()
         return false;          
     }
 
-    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testFIFOAfterPartialFills\n";
+    cout << "PASS ["<<test_number << "/" << number_of_tests << "]: testFIFOAfterPartialFills\n";
     return true;   
 }
 
@@ -457,9 +457,10 @@ bool testIncomingResidualQuantity()
         return false;          
     }
 
-    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testIncomingResidualQuantity\n";
+    cout << "PASS ["<<test_number << "/" << number_of_tests << "]: testIncomingResidualQuantity\n";
     return true; 
 }
+
 
 // Test 6: Rejected submissions preserve state
 bool testRejectedSubmissionIntegrity()
@@ -473,10 +474,121 @@ bool testRejectedSubmissionIntegrity()
 {
     constexpr int test_number = 6;
     OrderBook book;
-    
-    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testRejectedSubmissionIntegrity\n";
-    return true; 
+
+    // Insert initial buy order
+    const Order order{61, Side::Buy, 100, 10};
+
+    if (!book.addOrder(order))
+    {
+        cerr << "TEST " << test_number << " FAIL: Order insertion failure\n";
+        return false;
+    }
+
+    // Submit an invalid buy order (zero quantity)
+    const SubmissionResult result1 = book.submitOrder({62, Side::Buy, 100, 0});
+
+    if (result1.status != SubmissionStatus::RejectedInvalid)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected order 62 to be rejected as invalid\n";
+        return false;
+    }
+
+    if (!result1.trades.empty() || result1.resting_quantity != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Invalid order generated trades or resting quantity\n";
+        return false;
+    }
+
+    // Submit a sell order with a duplicate active ID
+    const SubmissionResult result2 = book.submitOrder({61, Side::Sell, 99, 5});
+
+    if (result2.status != SubmissionStatus::RejectedDuplicate)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected duplicate order 61 to be rejected\n";
+        return false;
+    }
+
+    if (!result2.trades.empty() || result2.resting_quantity != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Duplicate order generated trades or resting quantity\n";
+        return false;
+    }
+
+    // Verify the original buy order remains unchanged
+    if (book.getBids().size() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected exactly one resting bid\n";
+        return false;
+    }
+
+    const Order bid = book.getBids().front();
+
+    if (bid.id != 61 ||
+        bid.price_ticks != 100 ||
+        bid.quantity != 10)
+    {
+        cerr << "TEST " << test_number << " FAIL: Original buy order 61 was modified\n";
+        return false;
+    }
+
+    // Verify no sell orders were inserted
+    if (!book.getAsks().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected empty asks order book\n";
+        return false;
+    }
+
+    // Submit a valid sell order to match the original buy order
+    const SubmissionResult result3 = book.submitOrder({63, Side::Sell, 100, 10});
+
+    if (result3.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST " << test_number << " FAIL: Sell order 63 not accepted\n";
+        return false;
+    }
+
+    if (result3.trades.size() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected exactly one trade for sell order 63\n";
+        return false;
+    }
+
+    const Trade& trade = result3.trades[0];
+
+    if (trade.buy_order_id != 61 ||
+        trade.sell_order_id != 63 ||
+        trade.price_ticks != 100 ||
+        trade.quantity != 10)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect trade details for sell order 63\n";
+        return false;
+    }
+
+    if (result3.resting_quantity != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected zero resting quantity\n";
+        return false;
+    }
+
+    // Verify both sides of the order book are empty
+    if (!book.getBids().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected empty bids order book\n";
+        return false;
+    }
+
+    if (!book.getAsks().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected empty asks order book\n";
+        return false;
+    }
+
+    cout << "PASS [" << test_number << "/" << number_of_tests
+         << "]: testRejectedSubmissionIntegrity\n";
+
+    return true;
 }
+
 
 // Test 7: Cancellation after partial execution
 bool testCancelPartiallyFilledOrder()
@@ -490,7 +602,7 @@ bool testCancelPartiallyFilledOrder()
     constexpr int test_number = 7;
     OrderBook book;
 
-    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testCancelPartiallyFilledOrder\n";
+    cout << "PASS ["<<test_number << "/" << number_of_tests << "]: testCancelPartiallyFilledOrder\n";
     return true; 
 }
 
@@ -506,7 +618,7 @@ bool testUnsuccessfulCancellation()
     constexpr int test_number = 8;
     OrderBook book;
      
-    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testUnsuccessfulCancellation\n";
+    cout << "PASS ["<<test_number << "/" << number_of_tests << "]: testUnsuccessfulCancellation\n";
     return true; 
 }
 
@@ -525,7 +637,7 @@ bool testBookStateIntegrity()
     constexpr int test_number = 9;
     OrderBook book;
 
-    cout << "PASS ["<<test_number <<"/" << number_of_tests << "]: testBookStateIntegrity\n";
+    cout << "PASS ["<<test_number << "/" << number_of_tests << "]: testBookStateIntegrity\n";
     return true; 
 }
 
