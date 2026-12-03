@@ -6,6 +6,7 @@ project(MiniStockExchange VERSION 0.1.0 LANGUAGES CXX)
 add_library(exchange_core STATIC
     src/OrderBook.cpp
     src/Order.cpp
+    src/Exchange.cpp
 )
 
 # Make headers accessible to the library and its consumers
@@ -47,6 +48,10 @@ if(BUILD_TESTING)
         tests/test_comprehensive.cpp
     )
 
+    add_executable(exchange_multi_book
+        tests/test_exchange.cpp
+    )
+
     target_link_libraries(exchange_tests
         PRIVATE exchange_core
     )
@@ -64,6 +69,10 @@ if(BUILD_TESTING)
     )
 
     target_link_libraries(comprehensive_tests
+        PRIVATE exchange_core
+    )
+
+    target_link_libraries(exchange_multi_book
         PRIVATE exchange_core
     )
 
@@ -95,6 +104,11 @@ if(BUILD_TESTING)
     add_test(
         NAME comprehensive_tests
         COMMAND comprehensive_tests
+    )
+
+    add_test(
+        NAME exchange_multi_book
+        COMMAND exchange_multi_book
     )
 
     set_tests_properties(exchange_cli_starts
