@@ -16,6 +16,8 @@ class OrderBook
 public:
     [[nodiscard]] bool addOrder(const Order& order);
 
+    [[nodiscard]] std::optional<Order> findOrder(OrderId id) const;
+
     [[nodiscard]] std::size_t bidCount() const;
     [[nodiscard]] std::size_t askCount() const;
 
@@ -45,6 +47,22 @@ public:
 private:
     std::vector<Order> bids_;
     std::vector<Order> asks_;
+    
+    [[nodiscard]] bool containsOrderId(OrderId id) const;
+
+    void matchBuyOrder(
+        const Order& incoming,
+        Quantity& remaining_quantity,
+        SubmissionResult& SubmissionResult
+    );
+
+    void matchSellOrder(
+        const Order& incoming,
+        Quantity& remaining_quantity,
+        SubmissionResult& SubmissionResult
+    );
+
+    [[nodiscard]] bool checkInvariants() const;
 };
 
 } // namespace exchange

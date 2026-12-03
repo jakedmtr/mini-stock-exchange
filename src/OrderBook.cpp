@@ -2,12 +2,231 @@
 #include "exchange/Trade.hpp"
 #include <stdexcept>
 #include <algorithm>
+#include <unordered_set>
+#include <cassert>
 #include <iostream>
 
 using std::cout;
 
 namespace exchange
 {
+
+bool OrderBook::containsOrderId(OrderId id) const
+{
+    // ID exists among bids
+    for (const Order& order : bids_)
+    {
+        if (order.id == id)
+        {
+        return true;
+        }
+    }
+
+    // ID exists among asks
+    for (const Order& order : asks_)
+    {
+        if (order.id == id)
+        {
+        return true;
+        }
+    }
+
+    // ID does not exist
+    return false;
+ 
+}
+
+std::optional<Order> OrderBook::findOrder(OrderId id) const
+    // Search both sides of the order book and return an independent copy
+    // of the matching order, or std::nullopt if it does not exist.
+{
+    if (!containsOrderId(id))
+    {
+        return std::nullopt;
+    }
+    else
+    {
+        // Search bids
+        for (const Order& order : bids_)
+        {
+            if (order.id == id)
+            {
+            return order;
+            }
+        }
+
+        // Search asks
+        for (const Order& order : asks_)
+        {
+            if (order.id == id)
+            {
+            return order;
+            }
+        }
+    }
+
+    return std::nullopt;
+}
+
+bool OrderBook::checkInvariants() const
+{
+    std::unordered_set<OrderId> seen_ids;
+
+    // Check that bid prices are non-increasing
+    if (!std::is_sorted(
+            bids_.begin(),
+            bids_.end(),
+            [](const Order& a, const Order& b)
+            {
+                return a.price_ticks > b.price_ticks;
+            }))
+    {
+        return false;
+    }
+
+    // Check that ask prices are non-decreasing
+    if (!std::is_sorted(
+            asks_.begin(),
+            asks_.end(),
+            [](const Order& a, const Order& b)
+            {
+                return a.price_ticks < b.price_ticks;
+            }))
+    {
+        return false;
+    }
+
+    // Search bids
+    for (const Order& order : bids_)
+    {
+        // Check that each order is valid
+        if (!isValid(order))
+        {
+            return false;
+        }
+
+        // Check that each order is buy side
+        if (order.side != Side::Buy)
+        {
+            return false;
+        }
+
+        // Check for duplicate IDs
+        if (!seen_ids.insert(order.id).second)
+        {
+            return false;
+        }
+    }
+
+    // Search asks
+    for (const Order& order : asks_)
+    {
+        // Check that each order is valid
+        if (!isValid(order))
+        {
+            return false;
+        }
+
+        // Check that each order is sell side
+        if (order.side != Side::Sell)
+        {
+            return false;
+        }
+
+        // Check for duplicate IDs
+        if (!seen_ids.insert(order.id).second)
+        {
+            return false;
+        }
+    }
+
+    // All invariants are satisfied
+    return true;
+}
+
+void OrderBook::matchBuyOrder(
+        const Order& incoming,
+        Quantity& order_remaining_quantity,
+        SubmissionResult& result)
+    {
+    while (!asks_.empty() && order_remaining_quantity > 0)
+    {
+        Order& ask = asks_.front();
+        if (ask.price_ticks > incoming.price_ticks)
+        {
+            // Stop matching
+            break;
+        }
+
+        // Calculate executed quantity
+        Quantity executed_quantity = std::min(
+            order_remaining_quantity,
+            ask.quantity
+        );
+        
+        // Create new trade with executed quantity
+        Trade const new_trade = {
+            incoming.id,
+            ask.id,
+            ask.price_ticks,
+            executed_quantity
+        };
+
+        // Append new_trade to the result variable's trades vector
+        result.trades.push_back(new_trade);
+
+        // Subtract new_trade quantity from both the incoming order
+        // and the asks quantity
+        order_remaining_quantity -= new_trade.quantity;
+        ask.quantity -= new_trade.quantity;
+        if (ask.quantity == 0)
+        {
+            asks_.erase(asks_.begin()); // remove the resting ask from the order book
+        }
+    }
+    }
+
+void OrderBook::matchSellOrder(
+        const Order& incoming,
+        Quantity& order_remaining_quantity,
+        SubmissionResult& result)
+    {
+    while (!bids_.empty() && order_remaining_quantity > 0)
+        {
+            Order& bid = bids_.front();
+            if (bid.price_ticks < incoming.price_ticks)
+            {
+                // Stop matching
+                break;
+            }
+
+            // Calculate executed quantity
+            Quantity executed_quantity = std::min(
+                order_remaining_quantity,
+                bid.quantity
+            );
+            
+            // Create new trade with executed quantity
+            Trade const new_trade = {
+                bid.id,
+                incoming.id,
+                bid.price_ticks,
+                executed_quantity
+            };
+
+            // Append new_trade to the result variable's trades vector
+            result.trades.push_back(new_trade);
+
+            // Subtract new_trade quantity from both the incoming order
+            // and the bids quantity
+            order_remaining_quantity -= new_trade.quantity;
+            bid.quantity -= new_trade.quantity;
+            if (bid.quantity == 0)
+            {
+                bids_.erase(bids_.begin()); // remove the resting bid from the order book
+            }
+        }
+    }
 
 bool OrderBook::addOrder(const Order& newOrder)
 {
@@ -16,19 +235,10 @@ bool OrderBook::addOrder(const Order& newOrder)
         return false;
     }
 
-    for (const Order& order : bids_) // Check bids
+    // Check if newOrder id is a duplicate
+    if (containsOrderId(newOrder.id))
     {
-        if (order.id == newOrder.id)
-        {
-            return false; // Duplicate order ID
-        }
-    }
-    for (const Order& order : asks_) // Check asks
-    {
-        if (order.id == newOrder.id)
-        {
-            return false; // Duplicate order ID
-        }
+        return false;
     }
 
     if (newOrder.side == Side::Buy)
@@ -53,6 +263,8 @@ bool OrderBook::addOrder(const Order& newOrder)
         
     }
 
+    assert(checkInvariants());
+
     return true;
 }
 
@@ -65,7 +277,6 @@ std::size_t OrderBook::askCount() const
 {
     return asks_.size();
 }
-
 
 std::optional<PriceTicks> OrderBook::bestBid() const
 {
@@ -121,21 +332,10 @@ std::optional<Trade> OrderBook::tryExecuteFullMatch(const Order& incoming)
         return std::nullopt;
     }
 
-    // Check bids for duplicate IDs
-    for (const Order& order : bids_)
+    // Check order book for duplicate IDs
+    if (containsOrderId(incoming.id))
     {
-        if (order.id == incoming.id)
-        {
-            return std::nullopt; // Duplicate order ID
-        }
-    }
-    // Check asks for duplicate IDs
-    for (const Order& order : asks_)
-    {
-        if (order.id == incoming.id)
-        {
-            return std::nullopt;
-        }
+        return std::nullopt;
     }
 
     if (incoming.side == Side::Buy)
@@ -158,7 +358,7 @@ std::optional<Trade> OrderBook::tryExecuteFullMatch(const Order& incoming)
 
             // remove ask from asks order book
             asks_.erase(asks_.begin());
-
+            assert(checkInvariants());
             return trade;
         }
         else
@@ -185,7 +385,7 @@ std::optional<Trade> OrderBook::tryExecuteFullMatch(const Order& incoming)
 
                 // remove bid from bids order book
                 bids_.erase(bids_.begin());
-
+                assert(checkInvariants());
                 return trade;
             }
             else
@@ -206,19 +406,9 @@ SubmissionResult OrderBook::submitOrder(const Order& incoming)
     }
 
     // Check for a duplicate order ID.
-    for (const Order& order : bids_) // Check bids
+    if (containsOrderId(incoming.id))
     {
-        if (order.id == incoming.id)
-        {
         return {SubmissionStatus::RejectedDuplicate, {}, 0};
-        }
-    }
-    for (const Order& order : asks_) // Check asks
-    {
-        if (order.id == incoming.id)
-        {
-        return {SubmissionStatus::RejectedDuplicate, {}, 0};
-        }
     }
 
     // Create the result and track remaining quantity.
@@ -234,81 +424,13 @@ SubmissionResult OrderBook::submitOrder(const Order& incoming)
     // If incoming is BUY, match against asks.
     if (incoming.side == Side::Buy)
     {   
-        while (!asks_.empty() && order_remaining_quantity > 0)
-        {
-            Order& ask = asks_.front();
-            if (ask.price_ticks > incoming.price_ticks)
-            {
-                // Stop matching
-                break;
-            }
-
-            // Calculate executed quantity
-            Quantity executed_quantity = std::min(
-                order_remaining_quantity,
-                ask.quantity
-            );
-            
-            // Create new trade with executed quantity
-            Trade const new_trade = {
-                incoming.id,
-                ask.id,
-                ask.price_ticks,
-                executed_quantity
-            };
-
-            // Append new_trade to the result variable's trades vector
-            result.trades.push_back(new_trade);
-
-            // Subtract new_trade quantity from both the incoming order
-            // and the asks quantity
-            order_remaining_quantity -= new_trade.quantity;
-            ask.quantity -= new_trade.quantity;
-            if (ask.quantity == 0)
-            {
-                asks_.erase(asks_.begin()); // remove the resting ask from the order book
-            }
-        }
+        matchBuyOrder(incoming, order_remaining_quantity, result);
     }
 
     // If incoming is SELL, match against bids.
     else if (incoming.side == Side::Sell)
     {   
-        while (!bids_.empty() && order_remaining_quantity > 0)
-        {
-            Order& bid = bids_.front();
-            if (bid.price_ticks < incoming.price_ticks)
-            {
-                // Stop matching
-                break;
-            }
-
-            // Calculate executed quantity
-            Quantity executed_quantity = std::min(
-                order_remaining_quantity,
-                bid.quantity
-            );
-            
-            // Create new trade with executed quantity
-            Trade const new_trade = {
-                bid.id,
-                incoming.id,
-                bid.price_ticks,
-                executed_quantity
-            };
-
-            // Append new_trade to the result variable's trades vector
-            result.trades.push_back(new_trade);
-
-            // Subtract new_trade quantity from both the incoming order
-            // and the bids quantity
-            order_remaining_quantity -= new_trade.quantity;
-            bid.quantity -= new_trade.quantity;
-            if (bid.quantity == 0)
-            {
-                bids_.erase(bids_.begin()); // remove the resting bid from the order book
-            }
-        }
+        matchSellOrder(incoming, order_remaining_quantity, result);
     }
 
     // Update remaining quantity
@@ -333,6 +455,7 @@ SubmissionResult OrderBook::submitOrder(const Order& incoming)
     }
 
     // Return the submission result.
+    assert(checkInvariants());
     return result;
 
 }
@@ -353,6 +476,7 @@ bool OrderBook::cancelOrder(OrderId id)
     if (it != bids_.end())
     {
         bids_.erase(it);
+        assert(checkInvariants());
         return true;
     }
 
@@ -370,10 +494,13 @@ bool OrderBook::cancelOrder(OrderId id)
     if (it2 != asks_.end())
     {
         asks_.erase(it2);
+        assert(checkInvariants());
         return true;
     }
 
     return false;
 }
+
+
 
 } // namespace exchange

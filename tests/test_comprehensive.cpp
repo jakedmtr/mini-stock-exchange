@@ -9,7 +9,7 @@ using namespace exchange;
 using std::cerr;
 using std::cout;
 
-constexpr int number_of_tests = 9;
+constexpr int number_of_tests = 10;
 
 // Test 1: Exact price crossing
 bool testExactPriceCrossing()
@@ -101,7 +101,7 @@ bool testNonCrossingOrders()
         return false;
     }
 
-    if (book.getBids().size() != 1)
+    if (book.bidCount() != 1)
     {
         cerr << "TEST "<< test_number << " FAIL: Expected exactly one resting buy order in book\n";
         return false;
@@ -117,7 +117,7 @@ bool testNonCrossingOrders()
         return false;
     }
 
-    if (book.getAsks().size() != 1)
+    if (book.askCount() != 1)
     {
         cerr << "TEST "<< test_number << " FAIL: Expected exactly one resting sell order in book\n";
         return false;
@@ -207,7 +207,7 @@ bool testMultiplePriceLevels()
         return false;  
     }
 
-    if (book.getAsks().size() != 1)
+    if (book.askCount() != 1)
     {
         cerr << "TEST "<< test_number << " FAIL: Expected exactly one resting ask\n";
         return false;  
@@ -312,7 +312,7 @@ bool testFIFOAfterPartialFills()
         return false;   
     }
 
-    if (book.getAsks().size() != 1)
+    if (book.askCount() != 1)
     {
         cerr << "TEST "<< test_number << " FAIL: Expected exactly one resting ask in order book\n";
         return false;           
@@ -434,7 +434,7 @@ bool testIncomingResidualQuantity()
         return false;
     }
     
-    if (book.getBids().size() != 1)
+    if (book.bidCount() != 1)
     {
         cerr << "TEST "<< test_number << " FAIL: Expected exactly one resting bid in order book\n";
         return false;          
@@ -460,7 +460,6 @@ bool testIncomingResidualQuantity()
     cout << "PASS ["<<test_number << "/" << number_of_tests << "]: testIncomingResidualQuantity\n";
     return true; 
 }
-
 
 // Test 6: Rejected submissions preserve state
 bool testRejectedSubmissionIntegrity()
@@ -515,7 +514,7 @@ bool testRejectedSubmissionIntegrity()
     }
 
     // Verify the original buy order remains unchanged
-    if (book.getBids().size() != 1)
+    if (book.bidCount() != 1)
     {
         cerr << "TEST " << test_number << " FAIL: Expected exactly one resting bid\n";
         return false;
@@ -669,7 +668,7 @@ bool testCancelPartiallyFilledOrder()
     }
 
     // Verify that only order 72 remains
-    if (book.getAsks().size() != 1)
+    if (book.askCount() != 1)
     {
         cerr << "TEST " << test_number << " FAIL: Expected exactly one resting ask after cancellation\n";
         return false;
@@ -761,8 +760,8 @@ bool testUnsuccessfulCancellation()
     }
 
     // Verify that the unsuccessful cancellation did not modify the book
-    if (book.getBids().size() != 1 ||
-        book.getAsks().size() != 1)
+    if (book.bidCount() != 1 ||
+        book.askCount() != 1)
     {
         cerr << "TEST " << test_number << " FAIL: Order book modified after unsuccessful cancellation\n";
         return false;
@@ -804,7 +803,7 @@ bool testUnsuccessfulCancellation()
     }
 
     // Verify that the remaining buy order is unchanged
-    if (book.getBids().size() != 1)
+    if (book.bidCount() != 1)
     {
         cerr << "TEST " << test_number << " FAIL: Expected exactly one resting bid\n";
         return false;
@@ -892,7 +891,7 @@ bool testBookStateIntegrity()
     }
 
     // Verify that order 93 rests in the book
-    if (book.getBids().size() != 2)
+    if (book.bidCount() != 2)
     {
         cerr << "TEST " << test_number << " FAIL: Expected exactly two resting bids\n";
         return false;
@@ -947,8 +946,8 @@ bool testBookStateIntegrity()
     }
 
     // Verify exactly one resting bid and one resting ask remain
-    if (book.getBids().size() != 1 ||
-        book.getAsks().size() != 1)
+    if (book.bidCount() != 1 ||
+        book.askCount() != 1)
     {
         cerr << "TEST " << test_number << " FAIL: Expected one bid and one ask in final book\n";
         return false;
@@ -981,9 +980,144 @@ bool testBookStateIntegrity()
     return true;
 }
 
+// Test 10: Find an order
+bool testFindOrder()
+    // Expect: Orders 91 and 92 get found
+    // Order 93 (nonexistent) doesn't get found
+{
+    constexpr int test_number = 10;
+    OrderBook book;
+
+    // Insert initial buy and sell orders
+    const Order order1{91, Side::Buy, 99, 8};
+    const Order order2{92, Side::Sell, 101, 7};
+    const Order order3{95, Side::Sell, 105, 7};
+
+    if (!book.addOrder(order1) ||
+        !book.addOrder(order2) ||
+        !book.addOrder(order3))
+    {
+        cerr << "TEST " << test_number << " FAIL: Order insertion failure\n";
+        return false;
+    }
+
+    const auto found1 = book.findOrder(order1.id);
+
+    if (!found1.has_value())
+    {
+        cerr << "TEST " << test_number << " FAIL: Buy order not found\n";
+        return false;
+    }
+
+    const auto found2 = book.findOrder(order2.id);
+
+    if (!found2.has_value())
+    {
+        cerr << "TEST " << test_number << " FAIL: Sell order not found\n";
+        return false;
+    }
+
+    const auto nonexistent1 = book.findOrder(93);
+
+    if (nonexistent1.has_value())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected std::nullopt\n";
+        return false;
+    }
+
+    // Define empty book
+    OrderBook emptyBook;
+
+    const auto nonexistent2 = book.findOrder(94);
+
+    if (nonexistent2.has_value())
+    {
+        cerr << "TEST " << test_number << " FAIL: Empty book; expected std::nullopt\n";
+        return false;
+    }
+
+    // Cancel order and then try to find by id
+    const auto cancelled = book.cancelOrder(95);
+    const auto found3 = book.findOrder(order3.id);
+
+    if (cancelled && found3.has_value())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected std::nullopt for cancelled order\n";
+        return false;
+    }
+
+    // Setup new order to test for fully executed orders
+    OrderBook newBook;
+    const Order order4{96, Side::Sell, 100, 6};
+    
+    if (!newBook.addOrder(order4))
+    {
+        cerr << "TEST " << test_number << " FAIL: Order 4 insertion failure\n";
+        return false;
+    }
+
+    const SubmissionResult result1 = newBook.submitOrder({76, Side::Buy, 100, 6});
+
+    if (result1.status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST " << test_number << " FAIL: Buy order 76 not accepted\n";
+        return false;
+    }
+
+    if (result1.trades.size() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected exactly one trade for buy order 76\n";
+        return false;
+    }
+
+    const Trade& trade1 = result1.trades[0];
+
+    if (trade1.buy_order_id != 76 ||
+        trade1.sell_order_id != 96 ||
+        trade1.price_ticks != 100 ||
+        trade1.quantity != 6)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect trade details for buy order 76\n";
+        return false;
+    }
+
+    if (result1.resting_quantity != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected resting quantity of 0 for buy order 76\n";
+        return false;
+    }
+
+    // Verify that bids book is empty after trade
+    if (!newBook.getBids().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected empty bids order book\n";
+        return false;
+    }
+
+    // Verify that asks book is empty after trade
+    if (!newBook.getAsks().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected empty asks order book\n";
+        return false;
+    }
+
+    // Now that we have verified that the order has been fully executed and removed
+    // we can try to search for it. Expect to return std::nullopt
+    const auto nonexistent3 = book.findOrder(96);
+
+    if (nonexistent3.has_value())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected std::nullopt\n";
+        return false;
+    }
+
+    cout << "PASS [" << test_number << "/" << number_of_tests
+         << "]: testFindOrder\n";
+
+    return true;
+}
 
 } // namespace end
-
 
 int main()
 {
@@ -998,6 +1132,7 @@ int main()
     passed += testCancelPartiallyFilledOrder();
     passed += testUnsuccessfulCancellation();
     passed += testBookStateIntegrity();
+    passed += testFindOrder();
 
     std::cout << "\nTest results: "
               << passed << "/" << number_of_tests
