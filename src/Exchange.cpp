@@ -18,16 +18,19 @@ namespace exchange
 
     }
 
-    // Ignore for now; just a placeholder
-    bool Exchange::hasStock(const std::string& symbol) const
+    bool Exchange::hasStock(const std::string& symbol) const    
+        // Checks if the order book associated with symbol currently 
+        // exist inside the exchange
+        // is case-sensitive
     {
-        return true;
+        return books_.find(symbol) != books_.end();
     }
 
-    // Ignore for now; just a placeholder
     std::size_t Exchange::stockCount() const
+        // Returns the total number of financial instruments currently
+        // registered with the exchange
     {
-        return 1;
+        return books_.size();
     }
 
 } // namespace exchange
