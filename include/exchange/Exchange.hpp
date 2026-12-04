@@ -18,6 +18,9 @@ class Exchange
 
         [[nodiscard]] std::size_t stockCount() const;
 
+        [[nodiscard]] std::optional<SubmissionResult> 
+        submitOrder(const std::string& symbol, const Order& order);
+
     private:
         std::unordered_map<std::string, OrderBook> books_;
 };

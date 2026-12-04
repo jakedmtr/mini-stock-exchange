@@ -33,4 +33,16 @@ namespace exchange
         return books_.size();
     }
 
+    std::optional<SubmissionResult> Exchange::submitOrder(const std::string& symbol, const Order& order)
+    {   
+        auto it = books_.find(symbol);
+
+        if (it == books_.end())
+        {
+            return std::nullopt;
+        }
+
+        return it->second.submitOrder(order);
+    }
+ 
 } // namespace exchange
