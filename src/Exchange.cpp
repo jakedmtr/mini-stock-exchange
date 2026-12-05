@@ -8,6 +8,7 @@ namespace exchange
 {
 
     bool Exchange::addStock(const std::string& symbol)
+        // Add a new stock to the exchange
     {
         if (symbol.empty())
         {
@@ -43,7 +44,18 @@ namespace exchange
             return std::nullopt;
         }
 
-        return it->second.submitOrder(order);
+        auto result = it->second.submitOrder(order);
+
+        // Create a record of each trade
+        for (const auto& trade : result.trades)
+        {
+            TradeRecord record{symbol, trade};
+
+            trade_history_.emplace_back(record);
+        }
+
+        return result;
+
     }
 
     bool Exchange::cancelOrder(const std::string& symbol, OrderId id)

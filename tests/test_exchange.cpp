@@ -1,5 +1,6 @@
 #include "exchange/OrderBook.hpp"
 #include "exchange/Exchange.hpp"
+#include "exchange/TradeRecord.hpp"
 #include <iostream>
 
 namespace

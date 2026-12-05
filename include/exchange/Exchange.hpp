@@ -2,6 +2,7 @@
 
 #include "exchange/Order.hpp"
 #include "exchange/OrderBook.hpp"
+#include "exchange/TradeRecord.hpp"
 #include <unordered_map>
 #include <string>
 #include <cstddef>
@@ -28,6 +29,8 @@ class Exchange
 
     private:
         std::unordered_map<std::string, OrderBook> books_;
+
+        std::vector<TradeRecord> trade_history_;
 };
 
 } // namespace exchange
