@@ -21,6 +21,11 @@ class Exchange
         [[nodiscard]] std::optional<SubmissionResult> 
         submitOrder(const std::string& symbol, const Order& order);
 
+        [[nodiscard]] bool cancelOrder(const std::string& symbol, OrderId id);
+
+        [[nodiscard]] const OrderBook* 
+        findOrderBook(const std::string& symbol) const;
+
     private:
         std::unordered_map<std::string, OrderBook> books_;
 };

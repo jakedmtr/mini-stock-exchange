@@ -8,7 +8,7 @@ using namespace exchange;
 using std::cerr;
 using std::cout;
 
-constexpr int number_of_tests = 4;
+constexpr int number_of_tests = 6;
 
 // Test 1: Add stocks by symbol name
 bool testAddStock()
@@ -384,6 +384,331 @@ bool testSubmitOrder()
     return true;
 }
 
+// Test 5: Cancel orders belonging to specific stocks
+bool testCancelOrder()
+    // Expected:
+    //  Existing orders can be cancelled
+    //  Nonexistent order IDs return false
+    //  Unregistered stock symbols return false
+    //  Already cancelled orders cannot be cancelled again
+    //  Cancellation does not affect other order books
+{
+    constexpr int test_number = 5;
+
+    Exchange exchange;
+
+    // Register two stocks
+    if (!exchange.addStock("AAPL") ||
+        !exchange.addStock("MSFT"))
+    {
+        cerr << "TEST " << test_number << " FAIL: Stock registration failed\n";
+        return false;
+    }
+
+    // Define orders with identical IDs for different stocks
+    const Order order1{1001, Side::Buy, 100, 50};
+    const Order order2{1001, Side::Buy, 200, 30};
+    const Order order3{1002, Side::Sell, 110, 20};
+
+    // Submit orders
+    const auto result1 = exchange.submitOrder("AAPL", order1);
+    const auto result2 = exchange.submitOrder("MSFT", order2);
+    const auto result3 = exchange.submitOrder("AAPL", order3);
+
+    if (
+        !result1.has_value() ||
+        !result2.has_value() ||
+        !result3.has_value())
+    {
+        cerr << "TEST " << test_number << " FAIL: Missing submission result\n";
+        return false;
+    }
+
+    if (
+        result1->status != SubmissionStatus::Accepted ||
+        result2->status != SubmissionStatus::Accepted ||
+        result3->status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST " << test_number << " FAIL: Order submission failed\n";
+        return false;
+    }
+
+    // Cancel an existing AAPL order
+    if (!exchange.cancelOrder("AAPL", 1001))
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected successful AAPL order cancellation\n";
+        return false;
+    }
+
+    // Retrieve both order books
+    const OrderBook* aapl = exchange.findOrderBook("AAPL");
+    const OrderBook* msft = exchange.findOrderBook("MSFT");
+
+    if (aapl == nullptr || msft == nullptr)
+    {
+        cerr << "TEST " << test_number << " FAIL: Could not retrieve order books\n";
+        return false;
+    }
+
+    // Verify AAPL order was removed
+    if (aapl->bidCount() != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected zero resting AAPL bids\n";
+        return false;
+    }
+
+    // Verify the other AAPL order remains
+    if (aapl->askCount() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected one resting AAPL ask\n";
+        return false;
+    }
+
+    if (aapl->bestAsk() != 110 ||
+        aapl->bestAskOrderId() != 1002)
+    {
+        cerr << "TEST " << test_number << " FAIL: Remaining AAPL ask was altered\n";
+        return false;
+    }
+
+    // Verify MSFT order with identical ID remains unaffected
+    if (msft->bidCount() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: MSFT order was incorrectly removed\n";
+        return false;
+    }
+
+    if (msft->bestBid() != 200 ||
+        msft->bestBidOrderId() != 1001)
+    {
+        cerr << "TEST " << test_number << " FAIL: MSFT order was altered\n";
+        return false;
+    }
+
+    // Attempt to cancel the same AAPL order again
+    if (exchange.cancelOrder("AAPL", 1001))
+    {
+        cerr << "TEST " << test_number << " FAIL: Already cancelled order returned true\n";
+        return false;
+    }
+
+    // Attempt to cancel a nonexistent order
+    if (exchange.cancelOrder("AAPL", 9999))
+    {
+        cerr << "TEST " << test_number << " FAIL: Nonexistent order cancellation returned true\n";
+        return false;
+    }
+
+    // Attempt to cancel an order for an unregistered stock
+    if (exchange.cancelOrder("TSLA", 1001))
+    {
+        cerr << "TEST " << test_number << " FAIL: Unregistered stock cancellation returned true\n";
+        return false;
+    }
+
+    // Verify unsuccessful cancellation did not register TSLA
+    if (exchange.hasStock("TSLA") || exchange.stockCount() != 2)
+    {
+        cerr << "TEST " << test_number << " FAIL: Unregistered stock was incorrectly created\n";
+        return false;
+    }
+
+    // Cancel the remaining AAPL sell order
+    if (!exchange.cancelOrder("AAPL", 1002))
+    {
+        cerr << "TEST " << test_number << " FAIL: AAPL sell order cancellation failed\n";
+        return false;
+    }
+
+    // Cancel the MSFT buy order
+    if (!exchange.cancelOrder("MSFT", 1001))
+    {
+        cerr << "TEST " << test_number << " FAIL: MSFT order cancellation failed\n";
+        return false;
+    }
+
+    // Both order books should now be empty
+    if (
+        aapl->bidCount() != 0 ||
+        aapl->askCount() != 0 ||
+        msft->bidCount() != 0 ||
+        msft->askCount() != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected both order books to be empty\n";
+        return false;
+    }
+
+    cout << "PASS [" << test_number << "/" << number_of_tests << "]: testCancelOrder\n";
+    return true;
+}
+
+// Test 6: Retrieve individual order books from the exchange
+bool testFindOrderBook()
+    // Expected:
+    //  Unregistered stocks return nullptr
+    //  Registered stocks return valid pointers
+    //  Different stocks have distinct order books
+    //  Retrieved order books contain the correct orders
+    //  Repeated lookups return the same object
+    //  Unsuccessful lookups do not register stocks
+{
+    constexpr int test_number = 6;
+
+    Exchange exchange;
+
+    // Attempt to retrieve an unregistered stock
+    if (exchange.findOrderBook("AAPL") != nullptr)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected nullptr for unregistered AAPL\n";
+        return false;
+    }
+
+    // Verify unsuccessful lookup did not register AAPL
+    if (exchange.stockCount() != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected stock count to remain 0\n";
+        return false;
+    }
+
+    // Register two stocks
+    if (!exchange.addStock("AAPL") ||
+        !exchange.addStock("MSFT"))
+    {
+        cerr << "TEST " << test_number << " FAIL: Stock registration failed\n";
+        return false;
+    }
+
+    // Retrieve both order books
+    const OrderBook* aapl = exchange.findOrderBook("AAPL");
+    const OrderBook* msft = exchange.findOrderBook("MSFT");
+
+    if (aapl == nullptr)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected valid pointer for AAPL\n";
+        return false;
+    }
+
+    if (msft == nullptr)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected valid pointer for MSFT\n";
+        return false;
+    }
+
+    // Verify pointers refer to different objects
+    if (aapl == msft)
+    {
+        cerr << "TEST " << test_number << " FAIL: AAPL and MSFT point to the same order book\n";
+        return false;
+    }
+
+    // Both order books should initially be empty
+    if (
+        aapl->bidCount() != 0 ||
+        aapl->askCount() != 0 ||
+        msft->bidCount() != 0 ||
+        msft->askCount() != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected empty order books\n";
+        return false;
+    }
+
+    // Define orders for different stocks
+    const Order order1{1001, Side::Buy, 100, 50};
+    const Order order2{1002, Side::Sell, 200, 30};
+
+    // Submit orders
+    const auto result1 = exchange.submitOrder("AAPL", order1);
+    const auto result2 = exchange.submitOrder("MSFT", order2);
+
+    if (
+        !result1.has_value() ||
+        !result2.has_value())
+    {
+        cerr << "TEST " << test_number << " FAIL: Missing submission result\n";
+        return false;
+    }
+
+    if (
+        result1->status != SubmissionStatus::Accepted ||
+        result2->status != SubmissionStatus::Accepted)
+    {
+        cerr << "TEST " << test_number << " FAIL: Order submission failed\n";
+        return false;
+    }
+
+    // Verify AAPL order book contents
+    if (aapl->bidCount() != 1 || aapl->askCount() != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect AAPL order counts\n";
+        return false;
+    }
+
+    if (aapl->bestBid() != 100 ||
+        aapl->bestBidOrderId() != 1001)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect AAPL bid details\n";
+        return false;
+    }
+
+    // Verify MSFT order book contents
+    if (msft->bidCount() != 0 || msft->askCount() != 1)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect MSFT order counts\n";
+        return false;
+    }
+
+    if (msft->bestAsk() != 200 ||
+        msft->bestAskOrderId() != 1002)
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect MSFT ask details\n";
+        return false;
+    }
+
+    // Verify repeated lookups return the same objects
+    if (exchange.findOrderBook("AAPL") != aapl)
+    {
+        cerr << "TEST " << test_number << " FAIL: AAPL pointer has changed\n";
+        return false;
+    }
+
+    if (exchange.findOrderBook("MSFT") != msft)
+    {
+        cerr << "TEST " << test_number << " FAIL: MSFT pointer has changed\n";
+        return false;
+    }
+
+    // Attempt to retrieve an unregistered stock
+    if (exchange.findOrderBook("TSLA") != nullptr)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected nullptr for TSLA\n";
+        return false;
+    }
+
+    // Verify ticker symbols are case-sensitive
+    if (exchange.findOrderBook("aapl") != nullptr)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected nullptr for lowercase aapl\n";
+        return false;
+    }
+
+    // Attempt to retrieve an empty symbol
+    if (exchange.findOrderBook("") != nullptr)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected nullptr for empty symbol\n";
+        return false;
+    }
+
+    // Verify unsuccessful lookups did not create new stocks
+    if (exchange.stockCount() != 2)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected stock count to remain 2\n";
+        return false;
+    }
+
+    cout << "PASS [" << test_number << "/" << number_of_tests << "]: testFindOrderBook\n";
+    return true;
+}
+
 } // namespace end
 
 int main()
@@ -394,6 +719,8 @@ int main()
     passed += testHasStock();
     passed += testStockCount();
     passed += testSubmitOrder();
+    passed += testCancelOrder();
+    passed += testFindOrderBook();
 
     std::cout << "\nTest results: "
               << passed << "/" << number_of_tests

@@ -33,7 +33,8 @@ namespace exchange
         return books_.size();
     }
 
-    std::optional<SubmissionResult> Exchange::submitOrder(const std::string& symbol, const Order& order)
+    std::optional<SubmissionResult> 
+    Exchange::submitOrder(const std::string& symbol, const Order& order)
     {   
         auto it = books_.find(symbol);
 
@@ -43,6 +44,32 @@ namespace exchange
         }
 
         return it->second.submitOrder(order);
+    }
+
+    bool Exchange::cancelOrder(const std::string& symbol, OrderId id)
+    {   
+        auto it = books_.find(symbol);
+
+        if (it == books_.end())
+        {
+            return false;
+        }
+        
+        return it->second.cancelOrder(id);
+
+    }
+
+    const OrderBook* Exchange::findOrderBook(const std::string& symbol) const
+        // Access relevant OrderBook object
+    {
+        auto it = books_.find(symbol);
+
+        if (it != books_.end())
+        {
+            return &it->second;
+        }
+
+        return nullptr;
     }
  
 } // namespace exchange
