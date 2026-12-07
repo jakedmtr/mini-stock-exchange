@@ -8,28 +8,24 @@ namespace exchange
 {
 
     bool Exchange::addStock(const std::string& symbol)
-        // Add a new stock to the exchange
     {
         if (symbol.empty())
         {
             return false;
         }
 
+        // Construct an empty book only if the symbol is not already registered.
         return books_.try_emplace(symbol).second;
 
     }
 
     bool Exchange::hasStock(const std::string& symbol) const    
-        // Checks if the order book associated with symbol currently 
-        // exist inside the exchange
-        // is case-sensitive
     {
+        // Symbol lookup is case-sensitive.
         return books_.find(symbol) != books_.end();
     }
 
     std::size_t Exchange::stockCount() const
-        // Returns the total number of financial instruments currently
-        // registered with the exchange
     {
         return books_.size();
     }
@@ -46,7 +42,7 @@ namespace exchange
 
         auto result = it->second.submitOrder(order);
 
-        // Create a record of each trade
+        // Associate each execution with its symbol before recording it.
         for (const auto& trade : result.trades)
         {
             TradeRecord record{symbol, trade};
@@ -72,7 +68,6 @@ namespace exchange
     }
 
     const OrderBook* Exchange::findOrderBook(const std::string& symbol) const
-        // Access relevant OrderBook object
     {
         auto it = books_.find(symbol);
 
@@ -83,5 +78,5 @@ namespace exchange
 
         return nullptr;
     }
- 
+
 } // namespace exchange

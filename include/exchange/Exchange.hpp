@@ -10,22 +10,40 @@
 namespace exchange
 {
 
+// Manages the order books for registered stock symbols and records trades.
 class Exchange
 {
     public:
+        // Registers a stock symbol with an empty order book. Returns false if
+        // `symbol` is empty or already registered.
         [[nodiscard]] bool addStock(const std::string& symbol);
 
         [[nodiscard]] bool hasStock(const std::string& symbol) const;
 
         [[nodiscard]] std::size_t stockCount() const;
 
+        // Submits an order to the book for `symbol` and records resulting trades.
+        // A disengaged optional indicates that the symbol is not registered.
         [[nodiscard]] std::optional<SubmissionResult> 
         submitOrder(const std::string& symbol, const Order& order);
 
+        // Cancels the order identified by `id` in the book for `symbol`.
+        // Returns false if the symbol or order is not found.
         [[nodiscard]] bool cancelOrder(const std::string& symbol, OrderId id);
 
+        // Returns a non-owning pointer to the book for `symbol`, or nullptr
+        // if the symbol is not registered. The exchange owns the book.
         [[nodiscard]] const OrderBook* 
         findOrderBook(const std::string& symbol) const;
+
+        // Returns a reference to the exchange-wide trade history.
+        // The reference must not outlive the exchange.
+        [[nodiscard]] const std::vector<TradeRecord>& tradeHistory() const;
+
+        // Returns a copy of the trade history filtered by `symbol`.
+        [[nodiscard]] std::vector<TradeRecord>
+        tradeHistory(const std::string& symbol) const;
+
 
     private:
         std::unordered_map<std::string, OrderBook> books_;

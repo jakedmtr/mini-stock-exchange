@@ -5,6 +5,7 @@ namespace exchange
 
 bool isValid(const Order& order)
 {
+    // An enum value can be outside the set of named enumerators.
     const bool valid_side =
         order.side == Side::Buy ||
         order.side == Side::Sell;
@@ -17,6 +18,7 @@ bool isValid(const Order& order)
 
 PriceTicks calculateNotional(const Order& order)
 {
+    // Assumes the product fits in PriceTicks.
     return order.price_ticks * order.quantity;
 }
 
