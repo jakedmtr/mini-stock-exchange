@@ -79,4 +79,53 @@ namespace exchange
         return nullptr;
     }
 
+    // For example: const auto& history = exchange.tradeHistory();
+    /*
+    Iterate with: 
+    for (const auto& record : history)
+        {
+        cout << record.symbol << ": "
+            << record.trade.quantity << " shares @ "
+            << record.trade.price_ticks << '\n';
+        }
+    */
+    const std::vector<TradeRecord>& Exchange::tradeHistory() const
+    {
+        return trade_history_;
+    }
+
+    // For example: auto history = exchange.tradeHistory("AAPL");
+    std::vector<TradeRecord> 
+    Exchange::tradeHistory(const std::string& symbol) const
+    {
+        std::vector<TradeRecord> filtered_history;
+
+        for (const TradeRecord& trade : trade_history_)
+        {
+            if (trade.symbol == symbol)
+            {
+                filtered_history.push_back(trade);
+            }
+        }
+
+        return filtered_history;
+    }
+
+    std::uint64_t Exchange::tradedVolume(const std::string& symbol) const
+    {
+        std::uint64_t volume = 0;
+
+        for (const TradeRecord& record : trade_history_)
+        {
+
+            if (record.symbol == symbol)
+            {
+                volume += record.trade.quantity;
+            }
+
+        }
+
+        return volume;
+    }
+
 } // namespace exchange

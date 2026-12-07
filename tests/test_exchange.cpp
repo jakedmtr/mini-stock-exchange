@@ -9,7 +9,7 @@ using namespace exchange;
 using std::cerr;
 using std::cout;
 
-constexpr int number_of_tests = 6;
+constexpr int number_of_tests = 9;
 
 // Test 1: Add stocks by symbol name
 bool testAddStock()
@@ -710,6 +710,275 @@ bool testFindOrderBook()
     return true;
 }
 
+// Helper function for tests 7 and 8
+bool sameTradeHistory(const std::vector<TradeRecord>& actual,
+                      const std::vector<TradeRecord>& expected)
+{
+    return std::ranges::equal(actual, expected,
+        [](const TradeRecord& lhs, const TradeRecord& rhs)
+        {
+            return lhs.symbol == rhs.symbol &&
+                   lhs.trade.buy_order_id == rhs.trade.buy_order_id &&
+                   lhs.trade.sell_order_id == rhs.trade.sell_order_id &&
+                   lhs.trade.price_ticks == rhs.trade.price_ticks &&
+                   lhs.trade.quantity == rhs.trade.quantity;
+        });
+}
+
+// Test 7: Full trade history
+bool testTradeHistory()
+{
+    constexpr int test_number = 7;
+    Exchange exchange;
+
+    if (!exchange.tradeHistory().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: New exchange has trade records\n";
+        return false;
+    }
+
+    if (!exchange.addStock("AAPL") || !exchange.addStock("MSFT"))
+    {
+        cerr << "TEST " << test_number << " FAIL: Stock registration failed\n";
+        return false;
+    }
+
+    const auto aapl_ask = exchange.submitOrder("AAPL", {701, Side::Sell, 105, 4});
+    if (!aapl_ask || aapl_ask->status != SubmissionStatus::Accepted ||
+        !aapl_ask->trades.empty() || !exchange.tradeHistory().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected an unmatched AAPL order and empty history\n";
+        return false;
+    }
+
+    const auto invalid = exchange.submitOrder("AAPL", {706, Side::Buy, 110, 0});
+    if (!invalid || invalid->status != SubmissionStatus::RejectedInvalid ||
+        !exchange.tradeHistory().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected invalid order rejection and empty history\n";
+        return false;
+    }
+
+    const auto duplicate = exchange.submitOrder("AAPL", {701, Side::Buy, 110, 1});
+    if (!duplicate || duplicate->status != SubmissionStatus::RejectedDuplicate ||
+        !exchange.tradeHistory().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected duplicate order rejection and empty history\n";
+        return false;
+    }
+
+    if (exchange.submitOrder("TSLA", {707, Side::Buy, 110, 1}) ||
+        !exchange.tradeHistory().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected unknown stock submission to leave history empty\n";
+        return false;
+    }
+
+    const auto better_aapl_ask = exchange.submitOrder("AAPL", {702, Side::Sell, 100, 3});
+    const auto msft_ask = exchange.submitOrder("MSFT", {703, Side::Sell, 200, 2});
+    if (!better_aapl_ask || better_aapl_ask->status != SubmissionStatus::Accepted ||
+        !msft_ask || msft_ask->status != SubmissionStatus::Accepted ||
+        !exchange.tradeHistory().empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected both asks to rest with an empty history\n";
+        return false;
+    }
+
+    const std::vector<TradeRecord> expected{
+        {"MSFT", {704, 703, 200, 2}},
+        {"AAPL", {705, 702, 100, 3}},
+        {"AAPL", {705, 701, 105, 4}},
+    };
+
+    const auto msft_buy = exchange.submitOrder("MSFT", {704, Side::Buy, 205, 2});
+    if (!msft_buy || msft_buy->status != SubmissionStatus::Accepted ||
+        msft_buy->trades.size() != 1 ||
+        !sameTradeHistory(exchange.tradeHistory(), {expected.front()}))
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect first trade record\n";
+        return false;
+    }
+
+    const auto aapl_buy = exchange.submitOrder("AAPL", {705, Side::Buy, 110, 9});
+    if (!aapl_buy || aapl_buy->status != SubmissionStatus::Accepted ||
+        aapl_buy->trades.size() != 2 || aapl_buy->resting_quantity != 2 ||
+        !sameTradeHistory(exchange.tradeHistory(), expected))
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect trade history after the two-fill order\n";
+        return false;
+    }
+
+    if (!exchange.cancelOrder("AAPL", 705) ||
+        !sameTradeHistory(exchange.tradeHistory(), expected))
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected successful cancellation and identical trade history\n";
+        return false;
+    }
+
+    cout << "PASS [" << test_number << "/" << number_of_tests << "]: testFullTradeHistory\n";
+    return true;
+}
+
+// Test 8: Filtered trade history
+bool testFilteredTradeHistory()
+{
+    constexpr int test_number = 8;
+    Exchange exchange;
+
+    if (!exchange.addStock("AAPL") || !exchange.addStock("MSFT") ||
+        !exchange.addStock("NVDA"))
+    {
+        cerr << "TEST " << test_number << " FAIL: Stock registration failed\n";
+        return false;
+    }
+
+    const std::vector<TradeRecord> expected{
+        {"AAPL", {802, 801, 105, 2}},
+        {"MSFT", {804, 803, 200, 4}},
+        {"AAPL", {806, 805, 100, 3}},
+    };
+
+    for (const auto& record : expected)
+    {
+        const auto& trade = record.trade;
+        const auto ask = exchange.submitOrder(record.symbol,
+            {trade.sell_order_id, Side::Sell, trade.price_ticks, trade.quantity});
+        const auto buy = exchange.submitOrder(record.symbol,
+            {trade.buy_order_id, Side::Buy, trade.price_ticks, trade.quantity});
+
+        if (!ask || ask->status != SubmissionStatus::Accepted || !ask->trades.empty() ||
+            !buy || buy->status != SubmissionStatus::Accepted || buy->trades.size() != 1)
+        {
+            cerr << "TEST " << test_number << " FAIL: Could not create trade for " << record.symbol << '\n';
+            return false;
+        }
+    }
+
+    // Copy the history so the snapshot is independent of the exchange.
+    const auto before = exchange.tradeHistory();
+    if (!sameTradeHistory(before, expected))
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect full history before filtering\n";
+        return false;
+    }
+
+    if (!sameTradeHistory(exchange.tradeHistory("AAPL"), {expected[0], expected[2]}) ||
+        !sameTradeHistory(exchange.tradeHistory("MSFT"), {expected[1]}))
+    {
+        cerr << "TEST " << test_number << " FAIL: Incorrect filtered records or execution order\n";
+        return false;
+    }
+
+    if (!exchange.tradeHistory("TSLA").empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Unknown stock TSLA has trade records\n";
+        return false;
+    }
+
+    if (!exchange.tradeHistory("NVDA").empty())
+    {
+        cerr << "TEST " << test_number << " FAIL: Untraded stock NVDA has trade records\n";
+        return false;
+    }
+
+    if (!sameTradeHistory(exchange.tradeHistory(), before))
+    {
+        cerr << "TEST " << test_number << " FAIL: Filtered retrieval changed the full history\n";
+        return false;
+    }
+
+    cout << "PASS [" << test_number << "/" << number_of_tests << "]: testFilteredTradeHistory\n";
+    return true;
+}
+
+// Test 9: Total executed quantity per stock
+bool testTradedVolume()
+{
+    constexpr int test_number = 9;
+    Exchange exchange;
+
+    if (exchange.tradedVolume("AAPL") != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected zero volume on an empty exchange\n";
+        return false;
+    }
+
+    if (!exchange.addStock("AAPL") || !exchange.addStock("MSFT"))
+    {
+        cerr << "TEST " << test_number << " FAIL: Stock registration failed\n";
+        return false;
+    }
+
+    const auto first_ask = exchange.submitOrder("AAPL", {901, Side::Sell, 100, 4});
+    if (!first_ask || first_ask->status != SubmissionStatus::Accepted ||
+        !first_ask->trades.empty() || exchange.tradedVolume("AAPL") != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Unmatched AAPL ask should leave volume at zero\n";
+        return false;
+    }
+
+    const auto first_buy = exchange.submitOrder("AAPL", {902, Side::Buy, 100, 4});
+    if (!first_buy || first_buy->status != SubmissionStatus::Accepted ||
+        first_buy->trades.size() != 1 || exchange.tradedVolume("AAPL") != 4)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected AAPL volume of 4 after one execution\n";
+        return false;
+    }
+
+    if (exchange.tradedVolume("TSLA") != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected zero volume for unregistered TSLA\n";
+        return false;
+    }
+
+    if (exchange.tradedVolume("MSFT") != 0)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected zero volume for untraded MSFT\n";
+        return false;
+    }
+
+    const auto msft_ask = exchange.submitOrder("MSFT", {903, Side::Sell, 200, 11});
+    const auto msft_buy = exchange.submitOrder("MSFT", {904, Side::Buy, 200, 11});
+    if (!msft_ask || msft_ask->status != SubmissionStatus::Accepted ||
+        !msft_buy || msft_buy->status != SubmissionStatus::Accepted ||
+        msft_buy->trades.size() != 1 || exchange.tradedVolume("MSFT") != 11 ||
+        exchange.tradedVolume("AAPL") != 4)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected MSFT volume of 11 and AAPL volume of 4\n";
+        return false;
+    }
+
+    const auto second_ask = exchange.submitOrder("AAPL", {905, Side::Sell, 105, 3});
+    const auto third_ask = exchange.submitOrder("AAPL", {906, Side::Sell, 106, 2});
+    if (!second_ask || second_ask->status != SubmissionStatus::Accepted ||
+        !second_ask->trades.empty() ||
+        !third_ask || third_ask->status != SubmissionStatus::Accepted ||
+        !third_ask->trades.empty() || exchange.tradedVolume("AAPL") != 4)
+    {
+        cerr << "TEST " << test_number << " FAIL: Resting asks should leave AAPL volume at 4\n";
+        return false;
+    }
+
+    // The buy fills 3 + 2 shares and leaves 3 of its 8 shares resting.
+    const auto partial_buy = exchange.submitOrder("AAPL", {907, Side::Buy, 106, 8});
+    if (!partial_buy || partial_buy->status != SubmissionStatus::Accepted ||
+        partial_buy->trades.size() != 2 || partial_buy->resting_quantity != 3 ||
+        exchange.tradedVolume("AAPL") != 9 || exchange.tradedVolume("MSFT") != 11)
+    {
+        cerr << "TEST " << test_number << " FAIL: Expected AAPL volume of 9 after two more fills\n";
+        return false;
+    }
+
+    if (!exchange.cancelOrder("AAPL", 907) || exchange.tradedVolume("AAPL") != 9)
+    {
+        cerr << "TEST " << test_number << " FAIL: Cancelling the remainder should leave AAPL volume at 9\n";
+        return false;
+    }
+
+    cout << "PASS [" << test_number << "/" << number_of_tests << "]: testTradedVolume\n";
+    return true;
+}
+
 } // namespace end
 
 int main()
@@ -722,6 +991,9 @@ int main()
     passed += testSubmitOrder();
     passed += testCancelOrder();
     passed += testFindOrderBook();
+    passed += testTradeHistory();
+    passed += testFilteredTradeHistory();
+    passed += testTradedVolume();
 
     std::cout << "\nTest results: "
               << passed << "/" << number_of_tests

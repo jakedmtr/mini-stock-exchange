@@ -44,6 +44,12 @@ class Exchange
         [[nodiscard]] std::vector<TradeRecord>
         tradeHistory(const std::string& symbol) const;
 
+        // Calculate the total trading volume filtered by `symbol`
+        // Trading volume is the total quantity of shares that have been 
+        // traded over a given period
+        // the time period is the lifetime of the Exchange object
+        [[nodiscard]] std::uint64_t tradedVolume(const std::string& symbol) const;
+
 
     private:
         std::unordered_map<std::string, OrderBook> books_;
