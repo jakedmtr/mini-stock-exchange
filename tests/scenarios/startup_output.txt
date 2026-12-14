@@ -1,0 +1,4 @@
+Mini Stock Exchange
+Type 'help' for available commands.
+
+exchange> 

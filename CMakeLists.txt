@@ -82,8 +82,12 @@ if(BUILD_TESTING)
     )
 
     add_test(
-        NAME exchange_cli_starts
-        COMMAND exchange_cli
+    NAME exchange_cli_starts
+    COMMAND ${CMAKE_COMMAND}
+        "-DEXECUTABLE=$<TARGET_FILE:exchange_cli>"
+        "-DSCENARIO=${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/startup.txt"
+        "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/startup_output.txt"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_scenario.cmake"
     )
 
     add_test(
@@ -111,8 +115,4 @@ if(BUILD_TESTING)
         COMMAND exchange_multi_book
     )
 
-    set_tests_properties(exchange_cli_starts
-        PROPERTIES
-        PASS_REGULAR_EXPRESSION "Mini Stock Exchange"
-    )
 endif()
