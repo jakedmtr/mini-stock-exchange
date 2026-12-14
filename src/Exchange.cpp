@@ -54,17 +54,21 @@ namespace exchange
 
     }
 
-    bool Exchange::cancelOrder(const std::string& symbol, OrderId id)
-    {   
+    CancelStatus Exchange::cancelOrder(const std::string& symbol, OrderId id)
+    {
         auto it = books_.find(symbol);
 
         if (it == books_.end())
         {
-            return false;
+            return CancelStatus::StockNotFound;
         }
-        
-        return it->second.cancelOrder(id);
 
+        if (!it->second.cancelOrder(id))
+        {
+            return CancelStatus::OrderNotFound;
+        }
+
+        return CancelStatus::Cancelled;
     }
 
     const OrderBook* Exchange::findOrderBook(const std::string& symbol) const

@@ -1,0 +1,176 @@
+Mini Stock Exchange
+Type 'help' for available commands.
+
+exchange> Stock AAPL added successfully.
+
+exchange> Stock MSFT added successfully.
+
+exchange> Stock NVDA added successfully.
+
+exchange> 
+exchange> Order 1 accepted.
+
+Trades executed: 0
+Resting quantity: 100
+
+exchange> Order 2 accepted.
+
+Trades executed: 0
+Resting quantity: 200
+
+exchange> Order 3 accepted.
+
+Trades executed: 0
+Resting quantity: 50
+
+exchange> 
+exchange> Order 4 accepted.
+
+Trades executed: 0
+Resting quantity: 100
+
+exchange> Order 5 accepted.
+
+Trades executed: 0
+Resting quantity: 150
+
+exchange> 
+exchange> 
+Order Book: AAPL
+
+BIDS
+            Order ID |                Price |             Quantity
+                   1 |                15000 |                  100
+                   3 |                15000 |                   50
+                   2 |                14900 |                  200
+
+ASKS
+            Order ID |                Price |             Quantity
+                   4 |                15200 |                  100
+                   5 |                15300 |                  150
+
+Best bid: 15000
+Best ask: 15200
+Spread: 200
+
+exchange> 
+exchange> Order 6 accepted.
+Trade: BUY ID #1 | SELL ID #6 | Price: 15000 | Quantity: 100
+Trade: BUY ID #3 | SELL ID #6 | Price: 15000 | Quantity: 20
+
+Trades executed: 2
+Resting quantity: 0
+
+exchange> 
+exchange> 
+Order Book: AAPL
+
+BIDS
+            Order ID |                Price |             Quantity
+                   3 |                15000 |                   30
+                   2 |                14900 |                  200
+
+ASKS
+            Order ID |                Price |             Quantity
+                   4 |                15200 |                  100
+                   5 |                15300 |                  150
+
+Best bid: 15000
+Best ask: 15200
+Spread: 200
+
+exchange> 
+Trade History - AAPL
+              Ticker |               Buy ID |              Sell ID |                Price |             Quantity
+                AAPL |                    1 |                    6 |                15000 |                  100
+                AAPL |                    3 |                    6 |                15000 |                   20
+
+Total trades: 2
+Total volume: 120
+
+exchange> 
+exchange> Order 3 cancelled successfully.
+
+exchange> Order 2 cancelled successfully.
+
+exchange> 
+exchange> 
+Order Book: AAPL
+
+BIDS
+(empty)
+
+ASKS
+            Order ID |                Price |             Quantity
+                   4 |                15200 |                  100
+                   5 |                15300 |                  150
+
+Best bid: N/A
+Best ask: 15200
+Spread: N/A
+
+exchange> 
+exchange> Order 7 accepted.
+
+Trades executed: 0
+Resting quantity: 100
+
+exchange> Order 8 accepted.
+Trade: BUY ID #7 | SELL ID #8 | Price: 25000 | Quantity: 100
+
+Trades executed: 1
+Resting quantity: 0
+
+exchange> 
+exchange> 
+Order Book: MSFT
+
+BIDS
+(empty)
+
+ASKS
+(empty)
+
+Best bid: N/A
+Best ask: N/A
+Spread: N/A
+
+exchange> 
+Trade History - MSFT
+              Ticker |               Buy ID |              Sell ID |                Price |             Quantity
+                MSFT |                    7 |                    8 |                25000 |                  100
+
+Total trades: 1
+Total volume: 100
+
+exchange> 
+exchange> 
+Order Book: NVDA
+
+BIDS
+(empty)
+
+ASKS
+(empty)
+
+Best bid: N/A
+Best ask: N/A
+Spread: N/A
+
+exchange> 
+Trade History - NVDA
+No trades recorded.
+
+exchange> 
+exchange> 
+Trade History
+              Ticker |               Buy ID |              Sell ID |                Price |             Quantity
+                AAPL |                    1 |                    6 |                15000 |                  100
+                AAPL |                    3 |                    6 |                15000 |                   20
+                MSFT |                    7 |                    8 |                25000 |                  100
+
+Total trades: 3
+Total volume: 220
+
+exchange> 
+exchange> 

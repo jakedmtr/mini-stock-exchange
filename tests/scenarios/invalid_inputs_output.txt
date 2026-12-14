@@ -1,0 +1,65 @@
+Mini Stock Exchange
+Type 'help' for available commands.
+
+exchange> Error: Command 'hello' not recognised. Type 'help' for available commands.
+
+exchange> Error: Missing stock symbol.
+
+exchange> Stock AAPL added successfully.
+
+exchange> Error adding stock AAPL.
+
+exchange> Error: Too many arguments.
+
+exchange> Error: Missing or invalid arguments.
+
+exchange> Error: Missing or invalid arguments.
+
+exchange> Error: Missing or invalid arguments.
+
+exchange> Error: Missing or invalid arguments.
+
+exchange> Error: Missing or invalid arguments.
+
+exchange> Error: Missing or invalid arguments.
+
+exchange> Error: Missing or invalid arguments.
+
+exchange> Error: Too many arguments.
+
+exchange> Error: Missing or invalid arguments.
+
+exchange> Stock UNKNOWN does not exist.
+
+exchange> Error: Order 999 does not exist.
+
+exchange> Error: Missing or invalid arguments.
+
+exchange> Error: Order book UNKNOWN does not exist.
+
+exchange> Error: Stock UNKNOWN does not exist.
+
+exchange> Error: Too many arguments.
+
+exchange> Error: 'help' takes no arguments.
+
+exchange> Error: 'quit' takes no arguments.
+
+exchange> 
+Order Book: AAPL
+
+BIDS
+(empty)
+
+ASKS
+(empty)
+
+Best bid: N/A
+Best ask: N/A
+Spread: N/A
+
+exchange> 
+Trade History
+No trades recorded.
+
+exchange> 

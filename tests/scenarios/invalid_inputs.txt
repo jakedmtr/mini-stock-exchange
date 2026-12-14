@@ -1,0 +1,25 @@
+hello
+add
+add AAPL
+add AAPL
+add AAPL MSFT
+buy
+buy AAPL
+buy AAPL -1 15000 100
+buy AAPL 0 15000 100
+buy AAPL 1 -15000 100
+buy AAPL 1 15000 0
+buy AAPL 1 15000 100abc
+buy AAPL 1 15000 100 extra
+buy AAPL 18446744073709551616 15000 100
+sell UNKNOWN 2 15000 100
+cancel AAPL 999
+cancel AAPL -1
+book UNKNOWN
+trades UNKNOWN
+trades AAPL MSFT
+help extra
+quit now
+book AAPL
+trades
+quit

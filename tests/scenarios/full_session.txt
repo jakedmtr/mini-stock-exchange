@@ -1,0 +1,35 @@
+add AAPL
+add MSFT
+add NVDA
+
+buy AAPL 1 15000 100
+buy AAPL 2 14900 200
+buy AAPL 3 15000 50
+
+sell AAPL 4 15200 100
+sell AAPL 5 15300 150
+
+book AAPL
+
+sell AAPL 6 15000 120
+
+book AAPL
+trades AAPL
+
+cancel AAPL 3
+cancel AAPL 2
+
+book AAPL
+
+buy MSFT 7 25000 100
+sell MSFT 8 24900 100
+
+book MSFT
+trades MSFT
+
+book NVDA
+trades NVDA
+
+trades
+
+quit

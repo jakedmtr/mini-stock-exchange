@@ -10,6 +10,13 @@
 namespace exchange
 {
 
+enum class CancelStatus
+{
+    Cancelled,
+    StockNotFound,
+    OrderNotFound
+};
+
 // Manages the order books for registered stock symbols and records trades.
 class Exchange
 {
@@ -28,8 +35,10 @@ class Exchange
         submitOrder(const std::string& symbol, const Order& order);
 
         // Cancels the order identified by `id` in the book for `symbol`.
-        // Returns false if the symbol or order is not found.
-        [[nodiscard]] bool cancelOrder(const std::string& symbol, OrderId id);
+        // Returns StockNotFound if the symbol is unregistered.
+        // Returns OrderNotFound if the order is not resting.
+        // Returns Cancelled on successful cancellation.
+        [[nodiscard]] CancelStatus cancelOrder(const std::string& symbol, OrderId id);
 
         // Returns a non-owning pointer to the book for `symbol`, or nullptr
         // if the symbol is not registered. The exchange owns the book.

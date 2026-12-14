@@ -435,7 +435,7 @@ bool testCancelOrder()
     }
 
     // Cancel an existing AAPL order
-    if (!exchange.cancelOrder("AAPL", 1001))
+    if (exchange.cancelOrder("AAPL", 1001) != CancelStatus::Cancelled)
     {
         cerr << "TEST " << test_number << " FAIL: Expected successful AAPL order cancellation\n";
         return false;
@@ -487,21 +487,21 @@ bool testCancelOrder()
     }
 
     // Attempt to cancel the same AAPL order again
-    if (exchange.cancelOrder("AAPL", 1001))
+    if (exchange.cancelOrder("AAPL", 1001) == CancelStatus::Cancelled)
     {
         cerr << "TEST " << test_number << " FAIL: Already cancelled order returned true\n";
         return false;
     }
 
     // Attempt to cancel a nonexistent order
-    if (exchange.cancelOrder("AAPL", 9999))
+    if (exchange.cancelOrder("AAPL", 9999) == CancelStatus::Cancelled)
     {
         cerr << "TEST " << test_number << " FAIL: Nonexistent order cancellation returned true\n";
         return false;
     }
 
     // Attempt to cancel an order for an unregistered stock
-    if (exchange.cancelOrder("TSLA", 1001))
+    if (exchange.cancelOrder("TSLA", 1001) == CancelStatus::Cancelled)
     {
         cerr << "TEST " << test_number << " FAIL: Unregistered stock cancellation returned true\n";
         return false;
@@ -515,14 +515,14 @@ bool testCancelOrder()
     }
 
     // Cancel the remaining AAPL sell order
-    if (!exchange.cancelOrder("AAPL", 1002))
+    if (exchange.cancelOrder("AAPL", 1002) != CancelStatus::Cancelled)
     {
         cerr << "TEST " << test_number << " FAIL: AAPL sell order cancellation failed\n";
         return false;
     }
 
     // Cancel the MSFT buy order
-    if (!exchange.cancelOrder("MSFT", 1001))
+    if (exchange.cancelOrder("MSFT", 1001) != CancelStatus::Cancelled)
     {
         cerr << "TEST " << test_number << " FAIL: MSFT order cancellation failed\n";
         return false;
@@ -808,7 +808,7 @@ bool testTradeHistory()
         return false;
     }
 
-    if (!exchange.cancelOrder("AAPL", 705) ||
+    if (exchange.cancelOrder("AAPL", 705) != CancelStatus::Cancelled ||
         !sameTradeHistory(exchange.tradeHistory(), expected))
     {
         cerr << "TEST " << test_number << " FAIL: Expected successful cancellation and identical trade history\n";
@@ -969,7 +969,7 @@ bool testTradedVolume()
         return false;
     }
 
-    if (!exchange.cancelOrder("AAPL", 907) || exchange.tradedVolume("AAPL") != 9)
+    if (exchange.cancelOrder("AAPL", 907) != CancelStatus::Cancelled || exchange.tradedVolume("AAPL") != 9)
     {
         cerr << "TEST " << test_number << " FAIL: Cancelling the remainder should leave AAPL volume at 9\n";
         return false;
