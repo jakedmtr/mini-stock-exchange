@@ -1,5 +1,7 @@
 # Mini Stock Exchange
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A C++20 learning project that simulates an in-memory stock exchange with an interactive command-line interface (CLI), multiple stock symbols, independent order books, automatic trade execution and trade history.
 
 The project explores modern C++, data structures, algorithms, software architecture, input validation, automated testing and the performance trade-offs involved in designing a matching engine.
@@ -1065,3 +1067,9 @@ The long-term objective is to develop a deeper understanding of how matching eng
 ---
 
 **Mini Stock Exchange is an educational software engineering project. It is unsuitable for real-money trading.**
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+Copyright (c) 2026 Jake Dimitri
