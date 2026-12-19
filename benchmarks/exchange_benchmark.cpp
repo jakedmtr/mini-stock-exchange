@@ -4,6 +4,8 @@
 #include <random>
 #include <vector>
 #include <cstddef>
+#include <chrono>
+#include <stdexcept>
 
 using std::cout;
 using std::cerr;
@@ -11,64 +13,229 @@ using std::cerr;
 namespace exchange
 {
 
-struct BenchmarkOrder {
-    Side side;
-    PriceTicks price;
-    Quantity quantity;
-};
+    struct BenchmarkOrder {
+        Side side;
+        PriceTicks price;
+        Quantity quantity;
 
-std::vector<BenchmarkOrder> generateOrders(
-    std::size_t count,
-    unsigned int seed
-)
-{
-    std::vector<BenchmarkOrder> orders;
-    orders.reserve(count);
+        bool operator==(const BenchmarkOrder&) const = default;
+    };
 
-    std::mt19937 generator{seed};
-
-    std::bernoulli_distribution side{0.50};
-    std::uniform_int_distribution<PriceTicks> price{9'900, 11'000};
-    std::uniform_int_distribution<Quantity> quantity{1, 100};
-
-    for (std::size_t i = 0; i < count; ++i)
+    std::vector<BenchmarkOrder> generateOrders(
+        std::size_t count,
+        unsigned int seed
+    )
     {
-        orders.push_back({
-            side(generator) ? Side::Buy : Side::Sell,
-            price(generator),
-            quantity(generator)
-        });
+        std::vector<BenchmarkOrder> orders;
+        orders.reserve(count);
+
+        std::mt19937 generator{seed};
+
+        std::bernoulli_distribution side{0.50};
+        std::uniform_int_distribution<PriceTicks> price{9'900, 10'100};
+        std::uniform_int_distribution<Quantity> quantity{1, 100};
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            orders.push_back({
+                side(generator) ? Side::Buy : Side::Sell,
+                price(generator),
+                quantity(generator)
+            });
+        }
+
+        return orders;
     }
 
-    return orders;
-}
+    struct ThroughputResult {
+        std::size_t ordersProcessed;
+        double elapsedSeconds;
+        double ordersPerSecond;
+        double nanosecondsPerOrder;
+    };
+
+    ThroughputResult runThroughputBenchmark(
+        const std::vector<BenchmarkOrder>& orders
+    )
+    {
+        if (orders.empty())
+        {
+            throw std::invalid_argument(
+                "Benchmark requires at least one order"
+            );
+        }
+        Exchange market;
+
+        if (!market.addStock("AAPL"))
+        {
+            throw std::runtime_error("Benchmark stock submission to exchange failed");
+        }
+
+        OrderId nextId = 1;
+    
+        using Clock = std::chrono::steady_clock;
+        const auto start = Clock::now();
+
+        for (const auto& order : orders)
+        {
+            const Order currentOrder{
+                nextId++,
+                order.side,
+                order.price,
+                order.quantity
+            };
+
+            const auto orderResult = market.submitOrder("AAPL", currentOrder);
+
+            if (!orderResult || orderResult->status != SubmissionStatus::Accepted)
+            {
+                throw std::runtime_error("Benchmark order submission failed");
+            }
+        }
+
+        const auto end = Clock::now();
+        const std::chrono::duration<double> elapsed = end - start;
+
+        const std::size_t ordersProcessed = orders.size();
+        const double elapsedSeconds = elapsed.count();
+        
+        // Guard against elapsed duration of zero before calculating throughput
+        if (elapsedSeconds <= 0.0)
+        {
+            throw std::runtime_error("No measurable elapsed time");
+        }
+
+        const double ordersPerSecond = orders.size() / elapsed.count();
+        const double nanosecondsPerOrder = (elapsedSeconds / ordersProcessed) * 1e9;
+
+        return ThroughputResult{
+            ordersProcessed,
+            elapsedSeconds,
+            ordersPerSecond,
+            nanosecondsPerOrder
+        };
+    }
+
+    void printThroughputResult(
+        const ThroughputResult& result,
+        unsigned int seed
+    )
+    {
+        cout << "\nThroughput Benchmark\n";
+        cout << "Workload: Mixed limit orders\n";
+        cout << "Symbol: AAPL\n";
+        cout << "Seed: " << seed << '\n';
+
+        cout << "\nOrders processed: " << result.ordersProcessed << '\n';
+        cout << "Elapsed time: " << result.elapsedSeconds << " s\n";
+        cout << "Throughput: " << result.ordersPerSecond << " orders/s\n";
+        cout << "Time per order: " << result.nanosecondsPerOrder << " ns\n";
+    }
+
+    bool validateGenerator()
+    {
+        constexpr std::size_t count = 100'000;
+        constexpr unsigned int seed = 42;
+
+        int failures = 0;
+
+        const auto check = [&](bool passed, const char* label) {
+            cout << (passed ? "[PASS] " : "[FAIL] ")
+                << label << '\n';
+
+            if (!passed) {
+                ++failures;
+            }
+        };
+
+        // Test 1: Generate zero orders
+        check(generateOrders(0, seed).empty(), "0 orders");
+
+        // Test 2: Generate ten orders
+        check(generateOrders(10, seed).size() == 10, "10 orders");
+
+        // Test 3: Generate 100,000 orders
+        const auto orders = generateOrders(count, seed);
+
+        check(orders.size() == count, "100,000 orders");
+
+        // Test 4: Same seed produces identical orders
+        check(orders == generateOrders(count, seed),
+            "Seed 42 repeats exactly");
+
+        // Test 5: Different seed produces a different sequence
+        check(orders != generateOrders(count, 123),
+            "Seed 123 changes the sequence");
+
+        bool pricesValid = true;
+        bool quantitiesValid = true;
+
+        std::size_t buys = 0;
+        std::size_t sells = 0;
+
+        // Validate all orders in a single pass
+        for (const auto& order : orders) {
+            if (order.price < 9'900 || order.price > 10'100) {
+                pricesValid = false;
+            }
+
+            if (order.quantity < 1 || order.quantity > 100) {
+                quantitiesValid = false;
+            }
+
+            if (order.side == Side::Buy) {
+                ++buys;
+            } else if (order.side == Side::Sell) {
+                ++sells;
+            }
+        }
+
+        // Test 6: Price bounds
+        check(pricesValid, "Prices in [9900, 10100] ticks");
+
+        // Test 7: Quantity bounds
+        check(quantitiesValid, "Quantities in [1, 100]");
+
+        // Test 8: Approximately equal side distribution
+        check(orders.size() == count &&
+            buys + sells == count &&
+            buys >= 49'000 && buys <= 51'000,
+            "49-51% each side");
+
+        cout << "Buys: " << buys
+            << " | Sells: " << sells
+            << " | Failed checks: " << failures << '\n';
+
+        return failures == 0;
+    }
 
 } // namespace exchange
 
 int main()
 {
-    cout << "Mini Stock Exchange Benchmark\n";
+    cout << "Mini Stock Exchange Benchmark\n\n";
 
-    exchange::Exchange market;
-
-    if (!market.addStock("AAPL"))
+    try
     {
-        cerr << "Error: Couldn't register stock AAPL\n";
-        return 1;
+        if (!exchange::validateGenerator())
+        {
+            cerr << "Generator validation failed.\n";
+            return 1;
+        }
+
+        constexpr std::size_t count = 10'000;
+        constexpr unsigned int seed = 42;
+
+        const auto orders = exchange::generateOrders(count, seed);
+
+        const auto result = exchange::runThroughputBenchmark(orders);
+
+        exchange::printThroughputResult(result, seed);
     }
-
-    cout << "Stock AAPL registered successfully\n";
-
-    const auto orders = exchange::generateOrders(10, 42);
-
-    cout << "\nGenerated orders: " << orders.size() << '\n';
-    cout << "\nSIDE\tPRICE\tQUANTITY\n";
-    for (const auto& order : orders)
+    catch (const std::exception& error)
     {
-        cout << (order.side == exchange::Side::Buy ? "Buy" : "Sell")
-             << '\t' << order.price
-             << '\t' << order.quantity
-             << '\n';
+        cerr << "Benchmark failed: " << error.what() << '\n';
+        return 1;
     }
 
     return 0;
