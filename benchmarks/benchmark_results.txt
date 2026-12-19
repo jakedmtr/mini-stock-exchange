@@ -1,0 +1,47 @@
+Mini Stock Exchange Benchmark
+
+
+==========================
+Order Generation Benchmark
+==========================
+
+[PASS] 0 orders
+[PASS] 10 orders
+[PASS] 100,000 orders
+[PASS] Seed 42 repeats exactly
+[PASS] Seed 123 changes the sequence
+[PASS] Prices in [9900, 10100] ticks
+[PASS] Quantities in [1, 100]
+[PASS] 49-51% each side
+Buys: 50171 | Sells: 49829 | Failed checks: 0
+
+====================
+Throughput Benchmark
+====================
+
+Workload: Mixed limit orders
+Symbol: AAPL
+Seed: 42
+
+Orders processed: 10000
+Elapsed time: 0.0138997 s
+Throughput: 719438 orders/s
+Time per order: 1389.97 ns
+
+=================
+Latency Benchmark
+=================
+
+Samples collected: 10000
+
+Order ID    Latency (ns)
+1           250
+2           150
+3           170
+4           100
+5           200
+6           190
+7           50
+8           90
+9           50
+10          80

@@ -6,6 +6,9 @@
 #include <cstddef>
 #include <chrono>
 #include <stdexcept>
+#include <ratio>
+#include <algorithm>
+#include <iomanip>
 
 using std::cout;
 using std::cerr;
@@ -47,93 +50,12 @@ namespace exchange
         return orders;
     }
 
-    struct ThroughputResult {
-        std::size_t ordersProcessed;
-        double elapsedSeconds;
-        double ordersPerSecond;
-        double nanosecondsPerOrder;
-    };
-
-    ThroughputResult runThroughputBenchmark(
-        const std::vector<BenchmarkOrder>& orders
-    )
-    {
-        if (orders.empty())
-        {
-            throw std::invalid_argument(
-                "Benchmark requires at least one order"
-            );
-        }
-        Exchange market;
-
-        if (!market.addStock("AAPL"))
-        {
-            throw std::runtime_error("Benchmark stock submission to exchange failed");
-        }
-
-        OrderId nextId = 1;
-    
-        using Clock = std::chrono::steady_clock;
-        const auto start = Clock::now();
-
-        for (const auto& order : orders)
-        {
-            const Order currentOrder{
-                nextId++,
-                order.side,
-                order.price,
-                order.quantity
-            };
-
-            const auto orderResult = market.submitOrder("AAPL", currentOrder);
-
-            if (!orderResult || orderResult->status != SubmissionStatus::Accepted)
-            {
-                throw std::runtime_error("Benchmark order submission failed");
-            }
-        }
-
-        const auto end = Clock::now();
-        const std::chrono::duration<double> elapsed = end - start;
-
-        const std::size_t ordersProcessed = orders.size();
-        const double elapsedSeconds = elapsed.count();
-        
-        // Guard against elapsed duration of zero before calculating throughput
-        if (elapsedSeconds <= 0.0)
-        {
-            throw std::runtime_error("No measurable elapsed time");
-        }
-
-        const double ordersPerSecond = orders.size() / elapsed.count();
-        const double nanosecondsPerOrder = (elapsedSeconds / ordersProcessed) * 1e9;
-
-        return ThroughputResult{
-            ordersProcessed,
-            elapsedSeconds,
-            ordersPerSecond,
-            nanosecondsPerOrder
-        };
-    }
-
-    void printThroughputResult(
-        const ThroughputResult& result,
-        unsigned int seed
-    )
-    {
-        cout << "\nThroughput Benchmark\n";
-        cout << "Workload: Mixed limit orders\n";
-        cout << "Symbol: AAPL\n";
-        cout << "Seed: " << seed << '\n';
-
-        cout << "\nOrders processed: " << result.ordersProcessed << '\n';
-        cout << "Elapsed time: " << result.elapsedSeconds << " s\n";
-        cout << "Throughput: " << result.ordersPerSecond << " orders/s\n";
-        cout << "Time per order: " << result.nanosecondsPerOrder << " ns\n";
-    }
-
     bool validateGenerator()
     {
+        cout << "\n==========================\n"
+             << "Order Generation Benchmark\n"
+             << "==========================\n\n";
+        
         constexpr std::size_t count = 100'000;
         constexpr unsigned int seed = 42;
 
@@ -209,6 +131,179 @@ namespace exchange
         return failures == 0;
     }
 
+    struct ThroughputResult {
+        std::size_t ordersProcessed;
+        double elapsedSeconds;
+        double ordersPerSecond;
+        double nanosecondsPerOrder;
+    };
+
+    ThroughputResult runThroughputBenchmark(
+        const std::vector<BenchmarkOrder>& orders
+    )
+    {
+        if (orders.empty())
+        {
+            throw std::invalid_argument(
+                "Benchmark requires at least one order"
+            );
+        }
+
+        Exchange market;
+
+        const std::string ticker{"APPL"};
+
+        if (!market.addStock(ticker))
+        {
+            throw std::runtime_error(
+                "Benchmark stock submission to exchange failed"
+            );
+        }
+
+        OrderId nextId = 1;
+    
+        using Clock = std::chrono::steady_clock;
+        const auto start = Clock::now();
+
+        for (const auto& order : orders)
+        {
+            const Order currentOrder{
+                nextId++,
+                order.side,
+                order.price,
+                order.quantity
+            };
+
+            const auto orderResult = market.submitOrder(ticker, currentOrder);
+
+            if (!orderResult || orderResult->status
+                 != SubmissionStatus::Accepted)
+            {
+                throw std::runtime_error("Benchmark order submission failed");
+            }
+        }
+
+        const auto end = Clock::now();
+        const std::chrono::duration<double> elapsed = end - start;
+
+        const std::size_t ordersProcessed = orders.size();
+        const double elapsedSeconds = elapsed.count();
+        
+        // Guard against elapsed duration of zero before calculating throughput
+        if (elapsedSeconds <= 0.0)
+        {
+            throw std::runtime_error("No measurable elapsed time");
+        }
+
+        const double ordersPerSecond = orders.size() / elapsed.count();
+        const double nanosecondsPerOrder =
+        (elapsedSeconds / ordersProcessed) * 1e9;
+
+        return ThroughputResult{
+            ordersProcessed,
+            elapsedSeconds,
+            ordersPerSecond,
+            nanosecondsPerOrder
+        };
+    }
+
+    void printThroughputResult(
+        const ThroughputResult& result,
+        unsigned int seed
+    )
+    {
+        cout << "\n====================\n"
+             << "Throughput Benchmark\n"
+             << "====================\n\n";
+        cout << "Workload: Mixed limit orders\n";
+        cout << "Symbol: AAPL\n";
+        cout << "Seed: " << seed << '\n';
+
+        cout << "\nOrders processed: " << result.ordersProcessed << '\n';
+        cout << "Elapsed time: " << result.elapsedSeconds << " s\n";
+        cout << "Throughput: " << result.ordersPerSecond << " orders/s\n";
+        cout << "Time per order: " << result.nanosecondsPerOrder << " ns\n";
+    }
+
+    std::vector<double> runLatencyBenchmark(
+        const std::vector<BenchmarkOrder>& orders
+    )
+    {
+        if (orders.empty())
+        {
+            throw std::invalid_argument(
+                "Benchmark requires at least one order"
+            );
+        }
+
+        using Nanoseconds = std::chrono::duration<double, std::nano>;
+        using Clock = std::chrono::steady_clock;
+
+        Exchange market;
+
+        const std::string ticker{"AAPL"};
+
+        if (!market.addStock(ticker))
+        {
+            throw std::runtime_error(
+                "Benchmark stock submission to exchange failed"
+            );
+        }
+
+        OrderId nextId = 1;
+
+        std::vector<double> latencies{};
+        latencies.reserve(orders.size());
+        
+        for (const auto& order : orders)
+        {
+            const Order currentOrder{
+                nextId++,
+                order.side,
+                order.price,
+                order.quantity
+            };
+
+            const auto start = Clock::now();
+
+            const auto orderResult = market.submitOrder(ticker, currentOrder);
+
+            const auto end = Clock::now();
+            const Nanoseconds elapsed = end - start;
+
+            if (!orderResult || orderResult->status
+                 != SubmissionStatus::Accepted)
+            {
+                throw std::runtime_error("Benchmark order submission failed");
+            }
+        
+            latencies.push_back(elapsed.count());
+        }
+        
+        return latencies;
+    }
+
+    void printLatencyResult(const std::vector<double>& latencies)
+    {
+        constexpr std::size_t maxRows = 10;
+        const auto rows = std::min(latencies.size(), maxRows);
+
+        cout << "\n=================\n"
+             << "Latency Benchmark\n"
+             << "=================\n\n"
+             << "Samples collected: " << latencies.size() << "\n\n";
+
+        const auto flags = cout.flags();
+        cout << std::left << std::setw(12) << "Order ID" << "Latency (ns)\n";
+
+        for (std::size_t i = 0; i < rows; ++i)
+        {
+            cout << std::setw(12) << (i + 1) << latencies[i] << '\n';
+        }
+
+        cout.flags(flags);
+    }
+
 } // namespace exchange
 
 int main()
@@ -231,6 +326,9 @@ int main()
         const auto result = exchange::runThroughputBenchmark(orders);
 
         exchange::printThroughputResult(result, seed);
+
+        const auto latencies = exchange::runLatencyBenchmark(orders);
+        exchange::printLatencyResult(latencies);
     }
     catch (const std::exception& error)
     {
