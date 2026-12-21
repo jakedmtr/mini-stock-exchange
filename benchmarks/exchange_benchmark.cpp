@@ -153,7 +153,7 @@ namespace exchange
 
         Exchange market;
 
-        const std::string ticker;
+        const std::string ticker{"AAPL"};
 
         if (!market.addStock(ticker))
         {
