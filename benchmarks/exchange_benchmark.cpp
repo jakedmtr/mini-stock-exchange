@@ -153,7 +153,7 @@ namespace exchange
 
         Exchange market;
 
-        const std::string ticker{"APPL"};
+        const std::string ticker;
 
         if (!market.addStock(ticker))
         {
@@ -320,7 +320,6 @@ namespace exchange
         const std::vector<double>& latencies,
         double percentile
     )
-    // Pass in sorted latencies
     {
         if (latencies.empty())
         {
@@ -339,20 +338,22 @@ namespace exchange
         }
 
         const double index = (latencies.size() - 1) * percentile;
-         
-        const double interpolated = std::lerp(
-            latencies[std::floor(index)], 
-            latencies[std::ceil(index)], 
-            percentile
-        );
 
-        return interpolated;
+        const auto lower = static_cast<std::size_t>(std::floor(index));
+        const auto upper = static_cast<std::size_t>(std::ceil(index));
+
+        const double weight = index - std::floor(index);
+
+        return std::lerp(
+            latencies[lower],
+            latencies[upper],
+            weight
+        );
     }
 
     LatencyStatistics calculateLatencyStatistics(
         const std::vector<double>& latencies
     )
-    // Pass in sorted latencies
     {
         if (latencies.empty())
         {
@@ -361,15 +362,19 @@ namespace exchange
             );
         }
 
-        const std::size_t sampleCount = latencies.size();
-        const double minimum = latencies.back();
-        const double maximum = latencies.front();
-        const double mean = std::accumulate(latencies.begin(), 
-        latencies.end(), 0.0) / sampleCount;
+        // Make a copy and sort it for calculating statistics
+        auto sortedLatencies = latencies;
+        std::sort(sortedLatencies.begin(), sortedLatencies.end());
+
+        const std::size_t sampleCount = sortedLatencies.size();
+        const double minimum = sortedLatencies.front();
+        const double maximum = sortedLatencies.back();
+        const double mean = std::accumulate(sortedLatencies.begin(), 
+        sortedLatencies.end(), 0.0) / sampleCount;
     
-        const double p50 = calculatePercentile(latencies, 0.50);
-        const double p95 = calculatePercentile(latencies, 0.95);
-        const double p99 = calculatePercentile(latencies, 0.99);
+        const double p50 = calculatePercentile(sortedLatencies, 0.50);
+        const double p95 = calculatePercentile(sortedLatencies, 0.95);
+        const double p99 = calculatePercentile(sortedLatencies, 0.99);
 
         const LatencyStatistics statistics = {
             sampleCount,
@@ -437,12 +442,8 @@ int main()
         const auto latencies = exchange::runLatencyBenchmark(orders);
         exchange::printLatencyResult(latencies);
 
-        // Make a copy and sort it for calculating statistics
-        auto sortedLatencies = latencies;
-        std::sort(sortedLatencies.begin(), sortedLatencies.end());
-
         const auto statistics = 
-        exchange::calculateLatencyStatistics(sortedLatencies);
+        exchange::calculateLatencyStatistics(latencies);
 
         exchange::printLatencyStatistics(statistics);
     }
