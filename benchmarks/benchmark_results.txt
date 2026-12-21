@@ -23,25 +23,39 @@ Workload: Mixed limit orders
 Symbol: AAPL
 Seed: 42
 
-Orders processed: 10000
-Elapsed time: 0.0138997 s
-Throughput: 719438 orders/s
-Time per order: 1389.97 ns
+Orders processed: 100000
+Elapsed time: 1.8158 s
+Throughput: 55072.3 orders/s
+Time per order: 18158 ns
 
 =================
 Latency Benchmark
 =================
 
-Samples collected: 10000
+Samples collected: 100000
 
 Order ID    Latency (ns)
-1           250
-2           150
-3           170
-4           100
-5           200
-6           190
-7           50
-8           90
-9           50
-10          80
+1           380
+2           180
+3           180
+4           130
+5           250
+6           220
+7           60
+8           150
+9           40
+10          100
+
+==================
+Latency Statistics
+==================
+
+Samples:        100000
+
+Minimum:        1061595.00 ns
+Maximum:        40.00 ns
+Mean:           18235.40 ns
+
+P50:            10000.00 ns
+P95:            51130.00 ns
+P99:            55069.91 ns

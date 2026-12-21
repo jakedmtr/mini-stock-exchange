@@ -9,6 +9,8 @@
 #include <ratio>
 #include <algorithm>
 #include <iomanip>
+#include <numeric>
+#include <cmath>
 
 using std::cout;
 using std::cerr;
@@ -304,6 +306,111 @@ namespace exchange
         cout.flags(flags);
     }
 
+    struct LatencyStatistics {
+      std::size_t sampleCount;
+      double minimum;
+      double maximum;
+      double mean;
+      double p50;
+      double p95;
+      double p99;  
+    };
+
+    double calculatePercentile(
+        const std::vector<double>& latencies,
+        double percentile
+    )
+    // Pass in sorted latencies
+    {
+        if (latencies.empty())
+        {
+            throw std::invalid_argument(
+                "Empty vector"
+            );
+        }
+
+        if (percentile < 0.0 ||
+            percentile > 1.0 ||
+            !(std::isfinite(percentile)))
+        {
+            throw std::invalid_argument(
+                "Percentile out of range"
+            );
+        }
+
+        const double index = (latencies.size() - 1) * percentile;
+         
+        const double interpolated = std::lerp(
+            latencies[std::floor(index)], 
+            latencies[std::ceil(index)], 
+            percentile
+        );
+
+        return interpolated;
+    }
+
+    LatencyStatistics calculateLatencyStatistics(
+        const std::vector<double>& latencies
+    )
+    // Pass in sorted latencies
+    {
+        if (latencies.empty())
+        {
+            throw std::invalid_argument(
+                "Empty vector"
+            );
+        }
+
+        const std::size_t sampleCount = latencies.size();
+        const double minimum = latencies.back();
+        const double maximum = latencies.front();
+        const double mean = std::accumulate(latencies.begin(), 
+        latencies.end(), 0.0) / sampleCount;
+    
+        const double p50 = calculatePercentile(latencies, 0.50);
+        const double p95 = calculatePercentile(latencies, 0.95);
+        const double p99 = calculatePercentile(latencies, 0.99);
+
+        const LatencyStatistics statistics = {
+            sampleCount,
+            minimum,
+            maximum,
+            mean,
+            p50,
+            p95,
+            p99
+        };
+
+        return statistics;
+    }
+
+    void printLatencyStatistics(const LatencyStatistics& statistics)
+    {
+        const auto flags = cout.flags();
+        const auto precision = cout.precision();
+
+        constexpr int width = 16;
+
+        cout << "\n==================\n"
+            << "Latency Statistics\n"
+            << "==================\n\n";
+
+        cout << std::left << std::fixed << std::setprecision(2);
+
+        cout << std::setw(width) << "Samples:" << statistics.sampleCount << "\n\n";
+
+        cout << std::setw(width) << "Minimum:" << statistics.minimum << " ns\n"
+            << std::setw(width) << "Maximum:" << statistics.maximum << " ns\n"
+            << std::setw(width) << "Mean:"    << statistics.mean    << " ns\n\n";
+
+        cout << std::setw(width) << "P50:" << statistics.p50 << " ns\n"
+            << std::setw(width) << "P95:" << statistics.p95 << " ns\n"
+            << std::setw(width) << "P99:" << statistics.p99 << " ns\n";
+
+        cout.flags(flags);
+        cout.precision(precision);
+    }
+
 } // namespace exchange
 
 int main()
@@ -318,7 +425,7 @@ int main()
             return 1;
         }
 
-        constexpr std::size_t count = 10'000;
+        constexpr std::size_t count = 100'000;
         constexpr unsigned int seed = 42;
 
         const auto orders = exchange::generateOrders(count, seed);
@@ -329,6 +436,15 @@ int main()
 
         const auto latencies = exchange::runLatencyBenchmark(orders);
         exchange::printLatencyResult(latencies);
+
+        // Make a copy and sort it for calculating statistics
+        auto sortedLatencies = latencies;
+        std::sort(sortedLatencies.begin(), sortedLatencies.end());
+
+        const auto statistics = 
+        exchange::calculateLatencyStatistics(sortedLatencies);
+
+        exchange::printLatencyStatistics(statistics);
     }
     catch (const std::exception& error)
     {
