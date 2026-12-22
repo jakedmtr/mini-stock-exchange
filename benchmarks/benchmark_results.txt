@@ -1,6 +1,5 @@
 Mini Stock Exchange Benchmark
 
-
 ==========================
 Order Generation Benchmark
 ==========================
@@ -14,4 +13,233 @@ Order Generation Benchmark
 [PASS] Quantities in [1, 100]
 [PASS] 49-51% each side
 Buys: 50171 | Sells: 49829 | Failed checks: 0
-Benchmark failed: Benchmark stock submission to exchange failed
+
+Workload: Mixed
+
+====================
+Throughput Benchmark
+====================
+
+Symbol: AAPL
+Seed: 42
+
+Orders processed: 10000
+Elapsed time: 0.0137051 s
+Throughput: 729656 orders/s
+Time per order: 1370.51 ns
+
+=================
+Latency Benchmark
+=================
+
+Samples collected: 10000
+
+Order ID    Latency (ns)
+1           190
+2           140
+3           130
+4           100
+5           200
+6           160
+7           70
+8           110
+9           40
+10          60
+
+==================
+Latency Statistics
+==================
+
+Samples:        10000
+
+Minimum:        40.00 ns
+Maximum:        5720.00 ns
+Mean:           1388.78 ns
+
+P50:            800.00 ns
+P95:            3910.00 ns
+P99:            4280.10 ns
+
+Workload: InsertOnly
+
+====================
+Throughput Benchmark
+====================
+
+Symbol: AAPL
+Seed: 42
+
+Orders processed: 10000
+Elapsed time: 0.11766 s
+Throughput: 84990.8 orders/s
+Time per order: 11766 ns
+
+=================
+Latency Benchmark
+=================
+
+Samples collected: 10000
+
+Order ID    Latency (ns)
+1           110
+2           90
+3           90
+4           90
+5           100
+6           70
+7           90
+8           90
+9           100
+10          100
+
+==================
+Latency Statistics
+==================
+
+Samples:        10000
+
+Minimum:        70.00 ns
+Maximum:        38970.00 ns
+Mean:           11867.13 ns
+
+P50:            11315.00 ns
+P95:            24080.50 ns
+P99:            25650.01 ns
+
+Workload: FullMatch
+
+====================
+Throughput Benchmark
+====================
+
+Symbol: AAPL
+Seed: 42
+
+Orders processed: 10000
+Elapsed time: 0.000193871 s
+Throughput: 5.15807e+07 orders/s
+Time per order: 19.3871 ns
+
+=================
+Latency Benchmark
+=================
+
+Samples collected: 10000
+
+Order ID    Latency (ns)
+1           50
+2           30
+3           30
+4           50
+5           30
+6           50
+7           30
+8           30
+9           30
+10          50
+
+==================
+Latency Statistics
+==================
+
+Samples:        10000
+
+Minimum:        20.00 ns
+Maximum:        4520.00 ns
+Mean:           30.56 ns
+
+P50:            30.00 ns
+P95:            30.00 ns
+P99:            30.00 ns
+
+Workload: PartialFill
+
+====================
+Throughput Benchmark
+====================
+
+Symbol: AAPL
+Seed: 42
+
+Orders processed: 10000
+Elapsed time: 0.000196041 s
+Throughput: 5.10097e+07 orders/s
+Time per order: 19.6041 ns
+
+=================
+Latency Benchmark
+=================
+
+Samples collected: 10000
+
+Order ID    Latency (ns)
+1           50
+2           60
+3           40
+4           60
+5           40
+6           40
+7           60
+8           30
+9           30
+10          30
+
+==================
+Latency Statistics
+==================
+
+Samples:        10000
+
+Minimum:        20.00 ns
+Maximum:        4540.00 ns
+Mean:           29.52 ns
+
+P50:            30.00 ns
+P95:            30.00 ns
+P99:            30.00 ns
+
+Workload: MultiMatch
+
+====================
+Throughput Benchmark
+====================
+
+Symbol: AAPL
+Seed: 42
+
+Orders processed: 10000
+Elapsed time: 0.000284201 s
+Throughput: 3.51864e+07 orders/s
+Time per order: 28.4201 ns
+
+=================
+Latency Benchmark
+=================
+
+Samples collected: 10000
+
+Order ID    Latency (ns)
+1           80
+2           50
+3           60
+4           110
+5           40
+6           40
+7           50
+8           100
+9           30
+10          40
+
+==================
+Latency Statistics
+==================
+
+Samples:        10000
+
+Minimum:        30.00 ns
+Maximum:        7240.00 ns
+Mean:           41.57 ns
+
+P50:            30.00 ns
+P95:            60.00 ns
+P99:            60.00 ns

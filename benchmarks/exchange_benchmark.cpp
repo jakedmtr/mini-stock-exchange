@@ -11,14 +11,16 @@
 #include <iomanip>
 #include <numeric>
 #include <cmath>
+#include <array>
+#include <string_view>
 
 using std::cout;
 using std::cerr;
 
 namespace exchange
 {
-
-    struct BenchmarkOrder {
+    struct BenchmarkOrder
+    {
         Side side;
         PriceTicks price;
         Quantity quantity;
@@ -26,11 +28,44 @@ namespace exchange
         bool operator==(const BenchmarkOrder&) const = default;
     };
 
-    std::vector<BenchmarkOrder> generateOrders(
+    struct ThroughputResult
+    {
+        std::size_t ordersProcessed;
+        double elapsedSeconds;
+        double ordersPerSecond;
+        double nanosecondsPerOrder;
+    };
+
+    struct LatencyStatistics
+    {
+      std::size_t sampleCount;
+      double minimum;
+      double maximum;
+      double mean;
+      double p50;
+      double p95;
+      double p99;  
+    };
+
+    enum class WorkloadType
+    {
+        Mixed,
+        InsertOnly,
+        FullMatch,
+        PartialFill,
+        MultiMatch
+    };
+
+    std::vector<BenchmarkOrder> generateMixedOrders(
         std::size_t count,
         unsigned int seed
     )
     {
+        if (count == 0)
+        {
+            return {};
+        }
+
         std::vector<BenchmarkOrder> orders;
         orders.reserve(count);
 
@@ -73,22 +108,22 @@ namespace exchange
         };
 
         // Test 1: Generate zero orders
-        check(generateOrders(0, seed).empty(), "0 orders");
+        check(generateMixedOrders(0, seed).empty(), "0 orders");
 
         // Test 2: Generate ten orders
-        check(generateOrders(10, seed).size() == 10, "10 orders");
+        check(generateMixedOrders(10, seed).size() == 10, "10 orders");
 
         // Test 3: Generate 100,000 orders
-        const auto orders = generateOrders(count, seed);
+        const auto orders = generateMixedOrders(count, seed);
 
         check(orders.size() == count, "100,000 orders");
 
         // Test 4: Same seed produces identical orders
-        check(orders == generateOrders(count, seed),
+        check(orders == generateMixedOrders(count, seed),
             "Seed 42 repeats exactly");
 
         // Test 5: Different seed produces a different sequence
-        check(orders != generateOrders(count, 123),
+        check(orders != generateMixedOrders(count, 123),
             "Seed 123 changes the sequence");
 
         bool pricesValid = true;
@@ -133,12 +168,254 @@ namespace exchange
         return failures == 0;
     }
 
-    struct ThroughputResult {
-        std::size_t ordersProcessed;
-        double elapsedSeconds;
-        double ordersPerSecond;
-        double nanosecondsPerOrder;
+    std::vector<BenchmarkOrder> generateInsertOnlyOrders(
+        std::size_t count,
+        unsigned int seed
+    )
+    {
+        if (count == 0)
+        {
+            return {};
+        }
+
+        std::vector<BenchmarkOrder> orders;
+        orders.reserve(count);
+
+        std::mt19937 generator{seed};
+
+        std::bernoulli_distribution side{0.50};
+        std::uniform_int_distribution<PriceTicks> buyPrice{9'900, 9'999};
+        std::uniform_int_distribution<PriceTicks> sellPrice{10'001, 10'100};
+        std::uniform_int_distribution<Quantity> quantity{1, 100};
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const bool isBuy = side(generator);
+
+            orders.push_back({
+                isBuy ? Side::Buy : Side::Sell,
+                isBuy ? buyPrice(generator) : sellPrice(generator),
+                quantity(generator)
+            });
+        }
+
+        return orders;
+    }
+
+    std::vector<BenchmarkOrder> generateFullMatchOrders(
+        std::size_t count
+    )
+    {
+        if (count == 0)
+        {
+            return {};
+        }
+
+        std::vector<BenchmarkOrder> orders;
+        orders.reserve(count);
+
+        constexpr PriceTicks price{10'000};
+        constexpr Quantity quantity{100};
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            orders.push_back({
+                i % 2 == 0 ? Side::Buy : Side::Sell,
+                price,
+                quantity
+            });
+        }
+
+        return orders;
+    }
+
+    std::vector<BenchmarkOrder> generatePartialFillOrders(
+        std::size_t count
+    )
+    {
+        if (count == 0)
+        {
+            return {};
+        }
+
+        std::vector<BenchmarkOrder> orders;
+        orders.reserve(count);
+
+        constexpr PriceTicks price{10'000};
+        
+        constexpr std::array<int, 4> quantities{
+            100, 30, 30, 40
+        };
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            orders.push_back({
+                i % 4 == 0 ? Side::Buy : Side::Sell,
+                price,
+                quantities[i % quantities.size()]
+            });
+        }
+
+        return orders;
+    }
+
+    std::vector<BenchmarkOrder> generateMultiMatchOrders(
+        std::size_t count
+    )
+    {
+        if (count == 0)
+        {
+            return {};
+        }
+
+        std::vector<BenchmarkOrder> orders;
+        orders.reserve(count);
+
+        constexpr std::array pattern{
+            BenchmarkOrder{Side::Sell, 10'000, 30},
+            BenchmarkOrder{Side::Sell, 10'001, 30},
+            BenchmarkOrder{Side::Sell, 10'002, 40},
+            BenchmarkOrder{Side::Buy,  10'002, 100}
+        };
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            orders.push_back(pattern[i % pattern.size()]);
+        }
+
+        return orders;
+    }
+
+    std::vector<BenchmarkOrder> generateWorkload(
+        WorkloadType type,
+        std::size_t count,
+        unsigned int seed
+    )
+    {
+        switch (type)
+        {
+            case WorkloadType::Mixed:
+                return generateMixedOrders(count, seed);
+
+            case WorkloadType::InsertOnly:
+                return generateInsertOnlyOrders(count, seed);
+
+            case WorkloadType::FullMatch:
+                return generateFullMatchOrders(count);
+
+            case WorkloadType::PartialFill:
+                return generatePartialFillOrders(count);
+
+            case WorkloadType::MultiMatch:
+                return generateMultiMatchOrders(count);
+        }
+
+        throw std::invalid_argument("Unsupported workload type");
+    }
+
+bool validateWorkload(
+    WorkloadType type,
+    const std::vector<BenchmarkOrder>& orders
+)
+{
+    if (orders.empty())
+    {
+        return false;
+    }
+
+    Exchange market;
+    const std::string ticker{"AAPL"};
+
+    if (!market.addStock(ticker))
+    {
+        return false;
+    }
+
+    OrderId nextId = 1;
+
+    std::size_t totalTrades = 0;
+
+    // Expected number of trades per submission
+    constexpr std::array<std::size_t, 4> partialFillPattern{
+        0, 1, 1, 1
     };
+
+    constexpr std::array<std::size_t, 4> multiMatchPattern{
+        0, 0, 0, 3
+    };
+
+    // Submit and validate individual orders
+    for (std::size_t i = 0; i < orders.size(); ++i)
+    {
+        const auto& order = orders[i];
+
+        const Order currentOrder{
+            nextId++,
+            order.side,
+            order.price,
+            order.quantity
+        };
+
+        const auto result = market.submitOrder(ticker, currentOrder);
+
+        if (!result || result->status != SubmissionStatus::Accepted)
+        {
+            return false;
+        }
+
+        const auto tradeCount = result->trades.size();
+
+        totalTrades += tradeCount;
+
+        // Validate individual execution patterns
+        if (type == WorkloadType::PartialFill &&
+            tradeCount != partialFillPattern[i % partialFillPattern.size()])
+        {
+            return false;
+        }
+
+        if (type == WorkloadType::MultiMatch &&
+            tradeCount != multiMatchPattern[i % multiMatchPattern.size()])
+        {
+            return false;
+        }
+    }
+
+    // Inspect the final order book
+    const auto* book = market.findOrderBook(ticker);
+
+    if (!book)
+    {
+        return false;
+    }
+
+    const std::size_t restingOrders =
+        book->bidCount() + book->askCount();
+
+    const std::size_t count = orders.size();
+
+    // Validate aggregate workload behaviour
+    switch (type)
+    {
+        case WorkloadType::Mixed:
+            return true;
+
+        case WorkloadType::InsertOnly:
+            return totalTrades == 0 &&
+                   restingOrders == count;
+
+        case WorkloadType::FullMatch:
+            return totalTrades == count / 2 &&
+                   restingOrders == 0;
+
+        case WorkloadType::PartialFill:
+        case WorkloadType::MultiMatch:
+            return totalTrades == (count / 4) * 3 &&
+                   restingOrders == 0;
+    }
+
+    return false;
+}
 
     ThroughputResult runThroughputBenchmark(
         const std::vector<BenchmarkOrder>& orders
@@ -217,7 +494,6 @@ namespace exchange
         cout << "\n====================\n"
              << "Throughput Benchmark\n"
              << "====================\n\n";
-        cout << "Workload: Mixed limit orders\n";
         cout << "Symbol: AAPL\n";
         cout << "Seed: " << seed << '\n';
 
@@ -305,16 +581,6 @@ namespace exchange
 
         cout.flags(flags);
     }
-
-    struct LatencyStatistics {
-      std::size_t sampleCount;
-      double minimum;
-      double maximum;
-      double mean;
-      double p50;
-      double p95;
-      double p99;  
-    };
 
     double calculatePercentile(
         const std::vector<double>& latencies,
@@ -415,12 +681,62 @@ namespace exchange
         cout.flags(flags);
         cout.precision(precision);
     }
+    
+    std::string_view workloadName(WorkloadType type)
+    {
+        switch (type)
+        {
+            case WorkloadType::Mixed:
+                return "Mixed";
+
+            case WorkloadType::InsertOnly:
+                return "InsertOnly";
+
+            case WorkloadType::FullMatch:
+                return "FullMatch";
+
+            case WorkloadType::PartialFill:
+                return "PartialFill";
+
+            case WorkloadType::MultiMatch:
+                return "MultiMatch";
+        }
+
+        throw std::invalid_argument("Unsupported workload type");
+    }
+
+    void runBenchmark(
+        WorkloadType type,
+        std::size_t count,
+        unsigned int seed
+    )
+    {
+        cout << "\nWorkload: " << workloadName(type) << '\n';
+        
+        const auto workload = generateWorkload(type, count, seed);
+        
+        if (!validateWorkload(type, workload))
+        {
+            throw std::invalid_argument(
+                "Invalid workload: " + std::string{workloadName(type)}
+            );
+        }
+
+        const auto throughput = runThroughputBenchmark(workload);
+        const auto latencies = runLatencyBenchmark(workload);
+        const auto statistics = calculateLatencyStatistics(latencies);
+
+        printThroughputResult(throughput, seed);
+        printLatencyResult(latencies);
+        printLatencyStatistics(statistics);
+
+    }
 
 } // namespace exchange
 
 int main()
 {
-    cout << "Mini Stock Exchange Benchmark\n\n";
+    cout << "Mini Stock Exchange Benchmark\n";
 
     try
     {
@@ -430,22 +746,21 @@ int main()
             return 1;
         }
 
-        constexpr std::size_t count = 100'000;
+        constexpr std::size_t count = 10'000;
         constexpr unsigned int seed = 42;
 
-        const auto orders = exchange::generateOrders(count, seed);
+        constexpr std::array workloads{
+            exchange::WorkloadType::Mixed,
+            exchange::WorkloadType::InsertOnly,
+            exchange::WorkloadType::FullMatch,
+            exchange::WorkloadType::PartialFill,
+            exchange::WorkloadType::MultiMatch
+        };
 
-        const auto result = exchange::runThroughputBenchmark(orders);
-
-        exchange::printThroughputResult(result, seed);
-
-        const auto latencies = exchange::runLatencyBenchmark(orders);
-        exchange::printLatencyResult(latencies);
-
-        const auto statistics = 
-        exchange::calculateLatencyStatistics(latencies);
-
-        exchange::printLatencyStatistics(statistics);
+        for (const auto workload : workloads)
+        {
+            exchange::runBenchmark(workload, count, seed);
+        }
     }
     catch (const std::exception& error)
     {
