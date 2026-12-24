@@ -2,9 +2,11 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A C++20 learning project that simulates an in-memory stock exchange with an interactive command-line interface (CLI), multiple stock symbols, independent order books, automatic trade execution and trade history.
+Mini Stock Exchange is an in-memory stock exchange simulator written in C++20. It maintains an independent order book for each stock, matches orders by price and time, and records every trade.
 
-The project explores modern C++, data structures, algorithms, software architecture, input validation, automated testing and the performance trade-offs involved in designing a matching engine.
+Use the interactive command-line interface (CLI) to submit orders and inspect the books, or run the benchmark suite to measure throughput, latency and scaling across five workloads.
+
+[Getting started](#getting-started) · [CLI commands](#available-commands) · [Example session](#example-trading-session) · [Architecture](#architecture) · [Testing](#testing) · [Benchmarks](#benchmarks)
 
 > **Status — Work in progress**
 >
@@ -48,7 +50,7 @@ The project explores modern C++, data structures, algorithms, software architect
 - Order cancellation by ID.
 - Internal order-book consistency checks in assertion-enabled builds.
 
-### Testing
+### Automated testing
 
 - Standalone C++ test executables.
 - CMake and CTest integration.
@@ -57,6 +59,12 @@ The project explores modern C++, data structures, algorithms, software architect
 - CLI startup testing.
 - Scripted integration scenarios with expected output.
 - Invalid input and error-handling scenarios.
+
+### Performance benchmarking
+
+- Replay five synthetic workloads against the same exchange library as the CLI.
+- Measure orders per second and individual submission latency, including P50, P95 and P99.
+- Compare execution times across five input sizes and export results to CSV.
 
 ## Getting started
 
@@ -493,36 +501,16 @@ Cancelling an order preserves the relative priority of all surviving orders.
 
 ## Architecture
 
-The project separates the command-line interface, exchange management and order-matching logic.
+The CLI and the benchmark are separate executables linked against `exchange_core`. Both use the same order routing, matching and trade recording code.
 
-```text
-                     User input
-                         |
-                         v
-              +---------------------+
-              |    exchange_cli     |
-              |    app/main.cpp     |
-              +---------------------+
-                         |
-                         v
-              +---------------------+
-              |      Exchange       |
-              |                     |
-              | Stock registration  |
-              | Order routing       |
-              | Trade history       |
-              +---------------------+
-                         |
-          +--------------+--------------+
-          |              |              |
-          v              v              v
-    +-----------+  +-----------+  +-----------+
-    | OrderBook |  | OrderBook |  | OrderBook |
-    |   AAPL    |  |   MSFT    |  |   NVDA    |
-    +-----------+  +-----------+  +-----------+
-    | Bids      |  | Bids      |  | Bids      |
-    | Asks      |  | Asks      |  | Asks      |
-    +-----------+  +-----------+  +-----------+
+```mermaid
+flowchart TD
+    CLI["exchange_cli"] --> Exchange["Exchange"]
+    Benchmark["exchange_benchmark"] --> Exchange
+    Exchange --> History["Trade history"]
+    Exchange --> AAPL["OrderBook AAPL"]
+    Exchange --> MSFT["OrderBook MSFT"]
+    Exchange --> NVDA["OrderBook NVDA"]
 ```
 
 ### Command-line interface
@@ -541,6 +529,12 @@ Responsible for user interaction and presentation.
 - Checking displayed trading volume for overflow.
 
 The CLI delegates stock management and matching decisions to the core exchange library.
+
+### Benchmark executable
+
+**[`benchmarks/exchange_benchmark.cpp`](benchmarks/exchange_benchmark.cpp)**
+
+Generates and validates order sequences, times submissions, calculates latency statistics and exports scaling results. The [benchmark guide](#benchmarks) covers build options, measurement boundaries and CSV fields.
 
 ### Exchange
 
@@ -733,6 +727,8 @@ MiniSE/
 ├── .gitignore
 ├── app/
 │   └── main.cpp
+├── benchmarks/
+│   └── exchange_benchmark.cpp
 ├── include/
 │   └── exchange/
 │       ├── Exchange.hpp
@@ -746,6 +742,7 @@ MiniSE/
 │   ├── Order.cpp
 │   └── OrderBook.cpp
 └── tests/
+    ├── run_scenario.cmake
     ├── test_comprehensive.cpp
     ├── test_exchange.cpp
     ├── test_matching.cpp
@@ -756,17 +753,20 @@ MiniSE/
         ├── full_session.txt
         ├── full_session_output.txt
         ├── invalid_inputs.txt
-        └── invalid_inputs_output.txt
+        ├── invalid_inputs_output.txt
+        ├── startup.txt
+        └── startup_output.txt
 ```
 
 ## Build targets
 
-The project uses CMake to build a reusable static library, an interactive application and six standalone C++ test executables.
+CMake builds a static library, the CLI and a benchmark executable. Enabling `BUILD_TESTING` also builds six standalone C++ test executables.
 
 | Target | Purpose |
 | --- | --- |
 | `exchange_core` | Core exchange and matching-engine static library. |
 | `exchange_cli` | Interactive command-line application. |
+| `exchange_benchmark` | Workload validation, throughput, latency and scaling reports. |
 | `exchange_tests` | Order-book and cancellation tests. |
 | `exchange_trades` | Trade-matching tests. |
 | `exchange_partial` | Partial-fill tests. |
@@ -794,7 +794,7 @@ CTest currently registers seven tests.
 | `comprehensive_tests` | `comprehensive_tests` |
 | `exchange_multi_book` | `exchange_multi_book` |
 
-The CLI startup test checks for the expected `Mini Stock Exchange` startup message.
+The CLI startup test passes `tests/scenarios/startup.txt` to the CLI and checks the output against `startup_output.txt`. The [benchmark validation checks](#build-and-run) run separately from CTest.
 
 ### Run individual test executables
 
@@ -866,7 +866,7 @@ These scenarios exercise the application through its standard input and output s
 | `full_session.txt` | `full_session_output.txt` |
 | `invalid_inputs.txt` | `invalid_inputs_output.txt` |
 
-The scenario comparisons are currently performed separately from the CTest-registered tests.
+Run the two comparisons below separately from the startup scenario registered with CTest.
 
 ### Full trading session
 
@@ -937,6 +937,77 @@ The `2>&1` redirection combines standard error and standard output so that error
 
 When the actual and expected outputs are identical, `diff` produces no output and returns exit code `0`.
 
+## Benchmarks
+
+The benchmark submits synthetic limit orders directly to the exchange for a single symbol, `AAPL`. Each replay starts with a fresh exchange and an empty order book. The benchmark generates and validates the workload before timing begins. Stock registration and reporting also take place outside the timed sections.
+
+### Build and run
+
+Use a separate Release build for performance measurements. Debug builds can run consistency checks after order-book changes, which adds work to the timed path.
+
+```bash
+cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release --target exchange_benchmark
+./build-release/exchange_benchmark --standard
+```
+
+Choose one mode per invocation. The benchmark runs its own validation checks before timing and exits with a non-zero status if a check fails.
+
+| Mode | Behaviour |
+| --- | --- |
+| `--standard` | Measure throughput and individual submission latency for 10,000 orders per workload. |
+| `--scaling` (default) | Compare five order counts per workload and export the results to CSV. |
+| `--all` | Run the standard report followed by the scaling experiment. |
+| `--validate` | Check order generation, workload execution patterns, percentiles and scaling calculations without running the timed experiments. |
+| `--help` | Show usage and exit. |
+
+### Workloads
+
+| Workload | Order sequence | Trades per 10,000 orders | Final resting orders |
+| --- | --- | ---: | ---: |
+| `Mixed` | Random buys and sells with overlapping prices from 9,900 to 10,100 ticks. | Varies | Varies |
+| `InsertOnly` | Bids at 9,900–9,999 ticks and asks at 10,001–10,100 ticks. | 0 | 10,000 |
+| `FullMatch` | Alternate a buy and a sell of 100 shares at the same price. | 5,000 | 0 |
+| `PartialFill` | A resting buy of 100 shares fills against successive sells of 30, 30 and 40 shares. | 7,500 | 0 |
+| `MultiMatch` | A single buy of 100 shares fills against three resting sells at successive price levels. | 7,500 | 0 |
+
+The two random workloads use seed `42` and quantities of 1–100 shares. The other three repeat fixed sequences. `PartialFill` and `MultiMatch` produce the same number of trades, but the latter concentrates three executions in a single submission.
+
+### Throughput and latency
+
+The standard report measures the same order sequence twice using `std::chrono::steady_clock`.
+
+- **Throughput** times the entire submission loop, including order construction and acceptance checks. Dividing the order count by elapsed seconds gives orders per second.
+- **Latency** times each call to `Exchange::submitOrder()` separately. The report shows the first ten samples, then the minimum, maximum, mean, P50, P95 and P99 across all samples in nanoseconds.
+
+P50 is the median. P99 describes the upper tail of the distribution. For example, a P99 of 4,000 ns means roughly 99% of submissions finished within 4 microseconds. The benchmark uses linear interpolation between sorted samples. Clock overhead can affect short calls, so the mean latency can differ from the amortised time per order in the throughput report.
+
+### Scaling experiment
+
+```bash
+./build-release/exchange_benchmark --scaling
+```
+
+**Both `--scaling` and `--all` overwrite `scaling_results.csv` in the current working directory.** Running without arguments also selects `--scaling`.
+
+Each workload runs at 2,500, 5,000, 10,000, 20,000 and 40,000 orders. For each combination, the benchmark generates and validates the orders once, discards one warm-up run and records five trials. Each trial repeats the entire sequence until it accumulates at least 10 ms of timed work, then divides that time by the number of replays.
+
+The CSV contains one header and 25 data rows.
+
+```csv
+workload,order_count,min_seconds,median_seconds,max_seconds,orders_per_second,ns_per_order
+```
+
+The three time columns summarise the five trial averages in seconds per complete replay. The benchmark divides the order count by the median time to get orders per second. Dividing the median time by the order count and multiplying by 10⁹ gives nanoseconds per order. The console also reports the empirical growth exponent `p` between consecutive sizes for each workload.
+
+```text
+p = log2(current median time / previous median time)
+```
+
+Because each step doubles the order count, `p` near 1 means elapsed time roughly doubled and `p` near 2 means it roughly quadrupled. This describes the measured range. It does not establish asymptotic complexity.
+
+For comparisons across commits, record the CPU, compiler, standard library, build configuration and commit hash alongside each CSV. Keep the machine load and workload settings consistent.
+
 ## Implementation trade-offs
 
 The current implementation prioritises understandable matching logic and straightforward data structures.
@@ -985,7 +1056,7 @@ Its main performance limitations are:
 - Scanning the entire trade history for stock-specific queries.
 - Copying matching records when returning filtered trade history.
 
-These trade-offs provide opportunities to investigate alternative data structures and benchmark their performance as the project develops.
+The [scaling experiment](#scaling-experiment) makes the cost of book growth visible. In `InsertOnly`, every order stays on the book. In `FullMatch`, every second order empties the book. Comparing the two helps distinguish the cost of maintaining a growing book from the cost of matching against a single resting order.
 
 ## Current limitations
 
@@ -1000,8 +1071,8 @@ These trade-offs provide opportunities to investigate alternative data structure
 - There are no user accounts, account balances, positions or transaction fees.
 - There are no production-level risk controls or concurrency guarantees.
 - Arithmetic overflow handling is incomplete across the core library.
-- CLI integration scenarios require separate execution from CTest.
-- Large-scale performance and stress testing remain areas for further development.
+- The full-session and invalid-input scenarios run separately from CTest.
+- Benchmarks cover single-symbol, sequential order submission. They exclude CLI parsing, cancellations and network latency.
 
 ## Potential next steps
 
@@ -1016,7 +1087,7 @@ These trade-offs provide opportunities to investigate alternative data structure
 
 ### Matching-engine performance
 
-- Benchmark the existing vector-based implementation.
+- Compare alternative order-book implementations against the vector-based benchmark baseline.
 - Investigate price-level order-book structures.
 - Evaluate FIFO queues for orders at individual price levels.
 - Investigate indexed order lookup for faster cancellation.
@@ -1040,29 +1111,14 @@ These trade-offs provide opportunities to investigate alternative data structure
 - Session recovery.
 - Network-based client communication.
 - Concurrency and thread-safety considerations.
-- Performance profiling and latency measurement.
+- Profile allocation, sorting and order lookup costs across workloads.
 
-## Learning objectives
+## Engineering focus
 
-This project is a practical exercise in:
-
-- Modern C++20.
-- Object-oriented design and encapsulation.
-- Separation of concerns.
-- Standard Library containers and algorithms.
-- Value semantics and object lifetimes.
-- References, pointers and const-correctness.
-- `std::optional` and explicit result types.
-- Strongly typed enumerations.
-- Integer arithmetic and overflow prevention.
-- Input parsing and validation.
-- Algorithmic complexity.
-- Defensive programming and internal invariants.
-- Unit, regression and integration testing.
-- CMake and CTest.
-- Performance analysis and data-structure selection.
-
-The long-term objective is to develop a deeper understanding of how matching engines and exchange systems work while progressively improving C++ and systems programming skills.
+- **C++20** — value semantics, object lifetimes, const-correctness, strongly typed enumerations and `std::optional`.
+- **Exchange design** — independent order books, integer price ticks, matching priority and explicit submission results.
+- **Correctness** — input validation, overflow checks, internal invariants and regression tests.
+- **Performance** — workload design, latency distributions, repeated measurements and empirical scaling analysis.
 
 ---
 
