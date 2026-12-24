@@ -25,6 +25,13 @@ add_executable(exchange_cli
 # Link our application against the exchange library
 target_link_libraries(exchange_cli PRIVATE exchange_core)
 
+# Benchmark executable
+add_executable(exchange_benchmark
+    benchmarks/exchange_benchmark.cpp
+)
+# Link benchmark against exchange library
+target_link_libraries(exchange_benchmark PRIVATE exchange_core)
+
 include(CTest)
 
 if(BUILD_TESTING)
@@ -82,12 +89,12 @@ if(BUILD_TESTING)
     )
 
     add_test(
-    NAME exchange_cli_starts
-    COMMAND ${CMAKE_COMMAND}
-        "-DEXECUTABLE=$<TARGET_FILE:exchange_cli>"
-        "-DSCENARIO=${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/startup.txt"
-        "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/startup_output.txt"
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_scenario.cmake"
+        NAME exchange_cli_starts
+        COMMAND ${CMAKE_COMMAND}
+            "-DEXECUTABLE=$<TARGET_FILE:exchange_cli>"
+            "-DSCENARIO=${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/startup.txt"
+            "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/startup_output.txt"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_scenario.cmake"
     )
 
     add_test(
