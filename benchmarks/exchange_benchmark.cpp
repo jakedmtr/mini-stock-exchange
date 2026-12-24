@@ -1,18 +1,38 @@
+// Mini Stock Exchange | Lesson 13: benchmark and scaling experiment
+// Build: cmake --build build-release --target exchange_benchmark
+// Run:   ./build-release/exchange_benchmark --help
+//
+// Reproduce a baseline with the same Release build, CPU, compiler, standard
+// library and seed. Record those details and the Git commit with the CSV.
+// The mixed and insert-only generators use standard library distributions.
+// The three matching scenarios repeat fixed sequences of two or four orders.
+//
+// Throughput includes order construction, submission and status checks.
+// Latency times submitOrder alone in a separate run. Clock overhead can be
+// significant for short calls. Neither measurement includes order generation,
+// printing or the validation pass. Each replay begins with an empty book.
+
 #include "exchange/Exchange.hpp"
 
-#include <iostream>
-#include <random>
-#include <vector>
-#include <cstddef>
-#include <chrono>
-#include <stdexcept>
-#include <ratio>
 #include <algorithm>
-#include <iomanip>
-#include <numeric>
-#include <cmath>
 #include <array>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <exception>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+#include <locale>
+#include <numeric>
+#include <random>
+#include <ratio>
+#include <stdexcept>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 using std::cout;
 using std::cerr;
@@ -38,13 +58,13 @@ namespace exchange
 
     struct LatencyStatistics
     {
-      std::size_t sampleCount;
-      double minimum;
-      double maximum;
-      double mean;
-      double p50;
-      double p95;
-      double p99;  
+        std::size_t sampleCount;
+        double minimum;
+        double maximum;
+        double mean;
+        double p50;
+        double p95;
+        double p99;
     };
 
     enum class WorkloadType
@@ -56,6 +76,31 @@ namespace exchange
         MultiMatch
     };
 
+    struct ScalingResult
+    {
+        WorkloadType workload;
+        std::size_t orderCount;
+        double minimumSeconds;
+        double medianSeconds;
+        double maximumSeconds;
+        double ordersPerSecond;
+        double nanosecondsPerOrder;
+    };
+
+    constexpr std::array workloads{
+        WorkloadType::Mixed,
+        WorkloadType::InsertOnly,
+        WorkloadType::FullMatch,
+        WorkloadType::PartialFill,
+        WorkloadType::MultiMatch
+    };
+    constexpr std::array<std::size_t, 5> orderCounts{
+        2'500, 5'000, 10'000, 20'000, 40'000
+    };
+    constexpr unsigned int experimentSeed = 42;
+    constexpr std::size_t repetitionsPerSize = 5;
+
+    // Workload generation and validation
     std::vector<BenchmarkOrder> generateMixedOrders(
         std::size_t count,
         unsigned int seed
@@ -90,9 +135,9 @@ namespace exchange
     bool validateGenerator()
     {
         cout << "\n==========================\n"
-             << "Order Generation Benchmark\n"
+             << "Order Generator Validation\n"
              << "==========================\n\n";
-        
+
         constexpr std::size_t count = 100'000;
         constexpr unsigned int seed = 42;
 
@@ -242,8 +287,8 @@ namespace exchange
         orders.reserve(count);
 
         constexpr PriceTicks price{10'000};
-        
-        constexpr std::array<int, 4> quantities{
+
+        constexpr std::array<Quantity, 4> quantities{
             100, 30, 30, 40
         };
 
@@ -313,110 +358,123 @@ namespace exchange
         throw std::invalid_argument("Unsupported workload type");
     }
 
-bool validateWorkload(
-    WorkloadType type,
-    const std::vector<BenchmarkOrder>& orders
-)
-{
-    if (orders.empty())
+    bool validateWorkload(
+        WorkloadType type,
+        const std::vector<BenchmarkOrder>& orders
+    )
     {
-        return false;
-    }
+        if (orders.empty())
+        {
+            return false;
+        }
 
-    Exchange market;
-    const std::string ticker{"AAPL"};
+        Exchange market;
+        const std::string ticker{"AAPL"};
 
-    if (!market.addStock(ticker))
-    {
-        return false;
-    }
+        if (!market.addStock(ticker))
+        {
+            return false;
+        }
 
-    OrderId nextId = 1;
+        OrderId nextId = 1;
 
-    std::size_t totalTrades = 0;
+        std::size_t totalTrades = 0;
 
-    // Expected number of trades per submission
-    constexpr std::array<std::size_t, 4> partialFillPattern{
-        0, 1, 1, 1
-    };
-
-    constexpr std::array<std::size_t, 4> multiMatchPattern{
-        0, 0, 0, 3
-    };
-
-    // Submit and validate individual orders
-    for (std::size_t i = 0; i < orders.size(); ++i)
-    {
-        const auto& order = orders[i];
-
-        const Order currentOrder{
-            nextId++,
-            order.side,
-            order.price,
-            order.quantity
+        // Expected number of trades per submission
+        constexpr std::array<std::size_t, 4> partialFillPattern{
+            0, 1, 1, 1
         };
 
-        const auto result = market.submitOrder(ticker, currentOrder);
+        constexpr std::array<std::size_t, 4> multiMatchPattern{
+            0, 0, 0, 3
+        };
 
-        if (!result || result->status != SubmissionStatus::Accepted)
+        // Submit and validate individual orders
+        for (std::size_t i = 0; i < orders.size(); ++i)
+        {
+            const auto& order = orders[i];
+
+            const Order currentOrder{
+                nextId++,
+                order.side,
+                order.price,
+                order.quantity
+            };
+
+            const auto result = market.submitOrder(ticker, currentOrder);
+
+            if (!result || result->status != SubmissionStatus::Accepted)
+            {
+                return false;
+            }
+
+            const auto tradeCount = result->trades.size();
+
+            totalTrades += tradeCount;
+
+            if (type == WorkloadType::FullMatch && tradeCount != i % 2)
+            {
+                return false;
+            }
+
+            // Validate individual execution patterns
+            if (type == WorkloadType::PartialFill &&
+                tradeCount != partialFillPattern[i % partialFillPattern.size()])
+            {
+                return false;
+            }
+
+            if (type == WorkloadType::MultiMatch &&
+                tradeCount != multiMatchPattern[i % multiMatchPattern.size()])
+            {
+                return false;
+            }
+        }
+
+        // Inspect the final order book
+        const auto* book = market.findOrderBook(ticker);
+
+        if (!book)
         {
             return false;
         }
 
-        const auto tradeCount = result->trades.size();
+        const std::size_t restingOrders =
+            book->bidCount() + book->askCount();
 
-        totalTrades += tradeCount;
+        const std::size_t count = orders.size();
 
-        // Validate individual execution patterns
-        if (type == WorkloadType::PartialFill &&
-            tradeCount != partialFillPattern[i % partialFillPattern.size()])
+        // Validate aggregate workload behaviour
+        switch (type)
         {
-            return false;
+            case WorkloadType::Mixed:
+                // The number of trades varies. A completed continuous match
+                // must leave a strictly positive spread when both sides exist.
+                if (const auto bid = book->bestBid())
+                {
+                    const auto ask = book->bestAsk();
+                    return !ask || *bid < *ask;
+                }
+                return true;
+
+            case WorkloadType::InsertOnly:
+                return totalTrades == 0 &&
+                       restingOrders == count;
+
+            case WorkloadType::FullMatch:
+                return totalTrades == count / 2 &&
+                       restingOrders == 0;
+
+            case WorkloadType::PartialFill:
+            case WorkloadType::MultiMatch:
+                return totalTrades == (count / 4) * 3 &&
+                       restingOrders == 0;
         }
 
-        if (type == WorkloadType::MultiMatch &&
-            tradeCount != multiMatchPattern[i % multiMatchPattern.size()])
-        {
-            return false;
-        }
-    }
-
-    // Inspect the final order book
-    const auto* book = market.findOrderBook(ticker);
-
-    if (!book)
-    {
         return false;
     }
 
-    const std::size_t restingOrders =
-        book->bidCount() + book->askCount();
-
-    const std::size_t count = orders.size();
-
-    // Validate aggregate workload behaviour
-    switch (type)
-    {
-        case WorkloadType::Mixed:
-            return true;
-
-        case WorkloadType::InsertOnly:
-            return totalTrades == 0 &&
-                   restingOrders == count;
-
-        case WorkloadType::FullMatch:
-            return totalTrades == count / 2 &&
-                   restingOrders == 0;
-
-        case WorkloadType::PartialFill:
-        case WorkloadType::MultiMatch:
-            return totalTrades == (count / 4) * 3 &&
-                   restingOrders == 0;
-    }
-
-    return false;
-}
-
+    // Separate throughput and per-submission latency measurements
     ThroughputResult runThroughputBenchmark(
         const std::vector<BenchmarkOrder>& orders
     )
@@ -440,7 +498,7 @@ bool validateWorkload(
         }
 
         OrderId nextId = 1;
-    
+
         using Clock = std::chrono::steady_clock;
         const auto start = Clock::now();
 
@@ -467,16 +525,16 @@ bool validateWorkload(
 
         const std::size_t ordersProcessed = orders.size();
         const double elapsedSeconds = elapsed.count();
-        
+
         // Guard against elapsed duration of zero before calculating throughput
-        if (elapsedSeconds <= 0.0)
+        if (!std::isfinite(elapsedSeconds) || elapsedSeconds <= 0.0)
         {
             throw std::runtime_error("No measurable elapsed time");
         }
 
-        const double ordersPerSecond = orders.size() / elapsed.count();
-        const double nanosecondsPerOrder =
-        (elapsedSeconds / ordersProcessed) * 1e9;
+        const double n = static_cast<double>(ordersProcessed);
+        const double ordersPerSecond = n / elapsedSeconds;
+        const double nanosecondsPerOrder = (elapsedSeconds / n) * 1e9;
 
         return ThroughputResult{
             ordersProcessed,
@@ -532,7 +590,7 @@ bool validateWorkload(
 
         std::vector<double> latencies{};
         latencies.reserve(orders.size());
-        
+
         for (const auto& order : orders)
         {
             const Order currentOrder{
@@ -554,10 +612,10 @@ bool validateWorkload(
             {
                 throw std::runtime_error("Benchmark order submission failed");
             }
-        
+
             latencies.push_back(elapsed.count());
         }
-        
+
         return latencies;
     }
 
@@ -582,12 +640,13 @@ bool validateWorkload(
         cout.flags(flags);
     }
 
+    // Linear interpolation on ascending samples (Type 7).
     double calculatePercentile(
-        const std::vector<double>& latencies,
+        const std::vector<double>& sortedValues,
         double percentile
     )
     {
-        if (latencies.empty())
+        if (sortedValues.empty())
         {
             throw std::invalid_argument(
                 "Empty vector"
@@ -603,7 +662,7 @@ bool validateWorkload(
             );
         }
 
-        const double index = (latencies.size() - 1) * percentile;
+        const double index = static_cast<double>(sortedValues.size() - 1) * percentile;
 
         const auto lower = static_cast<std::size_t>(std::floor(index));
         const auto upper = static_cast<std::size_t>(std::ceil(index));
@@ -611,8 +670,8 @@ bool validateWorkload(
         const double weight = index - std::floor(index);
 
         return std::lerp(
-            latencies[lower],
-            latencies[upper],
+            sortedValues[lower],
+            sortedValues[upper],
             weight
         );
     }
@@ -635,9 +694,9 @@ bool validateWorkload(
         const std::size_t sampleCount = sortedLatencies.size();
         const double minimum = sortedLatencies.front();
         const double maximum = sortedLatencies.back();
-        const double mean = std::accumulate(sortedLatencies.begin(), 
-        sortedLatencies.end(), 0.0) / sampleCount;
-    
+        const double sum = std::accumulate(sortedLatencies.begin(), sortedLatencies.end(), 0.0);
+        const double mean = sum / static_cast<double>(sampleCount);
+
         const double p50 = calculatePercentile(sortedLatencies, 0.50);
         const double p95 = calculatePercentile(sortedLatencies, 0.95);
         const double p99 = calculatePercentile(sortedLatencies, 0.99);
@@ -681,7 +740,7 @@ bool validateWorkload(
         cout.flags(flags);
         cout.precision(precision);
     }
-    
+
     std::string_view workloadName(WorkloadType type)
     {
         switch (type)
@@ -712,10 +771,10 @@ bool validateWorkload(
     )
     {
         cout << "\nWorkload: " << workloadName(type) << '\n';
-        
+
         const auto workload = generateWorkload(type, count, seed);
-        
-        if (!validateWorkload(type, workload))
+
+        if (workload.size() != count || !validateWorkload(type, workload))
         {
             throw std::invalid_argument(
                 "Invalid workload: " + std::string{workloadName(type)}
@@ -729,37 +788,277 @@ bool validateWorkload(
         printThroughputResult(throughput, seed);
         printLatencyResult(latencies);
         printLatencyStatistics(statistics);
-
     }
 
+    // Scaling measures the whole submission loop. Each call constructs a fresh
+    // exchange, but only the loop time reported by runThroughputBenchmark counts.
+    double measureThroughputTrial(const std::vector<BenchmarkOrder>& orders)
+    {
+        constexpr double minimumTrialSeconds = 0.010;
+        double totalSeconds = 0.0;
+        std::size_t executions = 0;
+
+        do
+        {
+            totalSeconds += runThroughputBenchmark(orders).elapsedSeconds;
+            ++executions;
+        } while (totalSeconds < minimumTrialSeconds);
+
+        return totalSeconds / static_cast<double>(executions);
+    }
+
+    // Each observation is the mean time for one complete replay within a trial.
+    // The median gives equal weight to each trial, regardless of its replay count.
+    ScalingResult summariseTrials(
+        WorkloadType type,
+        std::size_t count,
+        std::vector<double> times
+    )
+    {
+        if (count == 0 || times.empty() ||
+            !std::all_of(times.begin(), times.end(), [](double t) {
+                return std::isfinite(t) && t > 0.0;
+            }))
+        {
+            throw std::invalid_argument("Expected orders and positive, finite trial times");
+        }
+
+        std::sort(times.begin(), times.end());
+        const double median = calculatePercentile(times, 0.50);
+        const double n = static_cast<double>(count);
+
+        return ScalingResult{
+            type, count, times.front(), median, times.back(),
+            n / median, (median / n) * 1e9
+        };
+    }
+
+    ScalingResult runScalingBenchmark(
+        WorkloadType type,
+        std::size_t count,
+        unsigned int seed,
+        std::size_t repetitions
+    )
+    {
+        if (count == 0 || count % 4 != 0 || repetitions == 0)
+        {
+            throw std::invalid_argument(
+                "Scaling requires a positive multiple of four orders and at least one trial"
+            );
+        }
+
+        const auto orders = generateWorkload(type, count, seed);
+        if (orders.size() != count || !validateWorkload(type, orders))
+        {
+            throw std::runtime_error("Invalid workload: " + std::string{workloadName(type)});
+        }
+
+        std::vector<double> times;
+        times.reserve(repetitions);
+        runThroughputBenchmark(orders); // Discard one warm-up per workload and size.
+
+        for (std::size_t i = 0; i < repetitions; ++i)
+        {
+            times.push_back(measureThroughputTrial(orders));
+        }
+
+        return summariseTrials(type, count, std::move(times));
+    }
+
+    std::vector<ScalingResult> runScalingExperiment()
+    {
+        std::vector<ScalingResult> results;
+        results.reserve(workloads.size() * orderCounts.size());
+
+        cout << "\nScaling experiment | seed " << experimentSeed
+             << " | " << repetitionsPerSize << " trials per size\n";
+
+        for (const auto type : workloads)
+        {
+            for (const auto count : orderCounts)
+            {
+                cout << "Running " << workloadName(type) << " with " << count
+                     << " orders...\n" << std::flush;
+                results.push_back(runScalingBenchmark(
+                    type, count, experimentSeed, repetitionsPerSize
+                ));
+            }
+        }
+        return results;
+    }
+
+    void exportScalingResults(
+        const std::vector<ScalingResult>& results,
+        const std::string& filename
+    )
+    {
+        std::ofstream file(filename);
+        if (!file)
+        {
+            throw std::runtime_error("Cannot open CSV for writing: " + filename);
+        }
+
+        file.imbue(std::locale::classic());
+        file << std::setprecision(std::numeric_limits<double>::max_digits10)
+             << "workload,order_count,min_seconds,median_seconds,max_seconds,"
+                "orders_per_second,ns_per_order\n";
+
+        for (const auto& row : results)
+        {
+            file << workloadName(row.workload) << ',' << row.orderCount << ','
+                 << row.minimumSeconds << ',' << row.medianSeconds << ','
+                 << row.maximumSeconds << ',' << row.ordersPerSecond << ','
+                 << row.nanosecondsPerOrder << '\n';
+        }
+
+        // A buffered write can fail only when the final bytes reach the device.
+        file.close();
+        if (!file)
+        {
+            throw std::runtime_error("Could not finish writing CSV: " + filename);
+        }
+    }
+
+    // p describes growth between neighbouring measurements of the same workload.
+    // Timing noise and changes in book depth can affect this empirical estimate.
+    void printScalingResults(const std::vector<ScalingResult>& results)
+    {
+        const auto flags = cout.flags();
+        const auto precision = cout.precision();
+        cout << "\n" << std::left << std::setw(14) << "Workload"
+             << std::right << std::setw(9) << "Orders" << std::setw(14) << "Median ms"
+             << std::setw(15) << "Orders/s" << std::setw(14) << "ns/order"
+             << std::setw(9) << "p" << '\n' << std::fixed;
+
+        const ScalingResult* previous = nullptr;
+        for (const auto& row : results)
+        {
+            cout << std::left << std::setw(14) << workloadName(row.workload)
+                 << std::right << std::setw(9) << row.orderCount
+                 << std::setprecision(4) << std::setw(14) << row.medianSeconds * 1e3
+                 << std::setprecision(0) << std::setw(15) << row.ordersPerSecond
+                 << std::setprecision(2) << std::setw(14) << row.nanosecondsPerOrder;
+
+            if (previous && previous->workload == row.workload &&
+                row.orderCount > previous->orderCount)
+            {
+                const double sizeRatio = static_cast<double>(row.orderCount)
+                                       / static_cast<double>(previous->orderCount);
+                const double timeRatio = row.medianSeconds / previous->medianSeconds;
+                cout << std::setw(9) << std::log2(timeRatio) / std::log2(sizeRatio);
+            }
+            else
+            {
+                cout << std::setw(9) << "-";
+            }
+            cout << '\n';
+            previous = &row;
+        }
+        cout.flags(flags);
+        cout.precision(precision);
+        cout << "p = log(time ratio) / log(order count ratio) for adjacent sizes.\n";
+    }
+
+    // Fast, deterministic checks for Release builds. They run outside all timers.
+    void validateBenchmark()
+    {
+        if (!validateGenerator())
+        {
+            throw std::runtime_error("Mixed order generator failed validation");
+        }
+
+        for (const auto type : workloads)
+        {
+            constexpr std::size_t count = 32;
+            const auto orders = generateWorkload(type, count, experimentSeed);
+            if (!generateWorkload(type, 0, experimentSeed).empty() ||
+                orders.size() != count ||
+                orders != generateWorkload(type, count, experimentSeed) ||
+                !validateWorkload(type, orders))
+            {
+                throw std::runtime_error("Validation failed for " + std::string{workloadName(type)});
+            }
+            cout << "[PASS] " << workloadName(type) << " replay\n";
+        }
+
+        // Unsorted data with an outlier catches reversed extrema and using
+        // the percentile itself as the interpolation weight.
+        const std::vector<double> values{10, 1000, 10, 10, 10};
+        const auto stats = calculateLatencyStatistics(values);
+        if (stats.sampleCount != values.size() || stats.minimum != 10 ||
+            stats.maximum != 1000 || stats.mean != 208 || stats.p50 != 10 ||
+            std::abs(stats.p95 - 802.0) > 1e-9 || std::abs(stats.p99 - 960.4) > 1e-9)
+        {
+            throw std::runtime_error("Latency statistics failed validation");
+        }
+
+        // Check the median and both unit conversions without depending on CPU speed.
+        const auto row = summariseTrials(WorkloadType::Mixed, 1000, {0.25, 1.0, 0.125, 0.75});
+        if (row.minimumSeconds != 0.125 || row.medianSeconds != 0.5 ||
+            row.maximumSeconds != 1.0 || row.ordersPerSecond != 2000 ||
+            row.nanosecondsPerOrder != 500'000)
+        {
+            throw std::runtime_error("Scaling statistics failed validation");
+        }
+        cout << "[PASS] Latency percentiles and scaling calculations\n";
+    }
+
+    void printUsage()
+    {
+        cout << "Usage: exchange_benchmark [--scaling | --standard | --validate | --all | --help]\n"
+             << "  --scaling   Run five workloads at five sizes (default).\n"
+             << "  --standard  Report throughput and latency for 10,000 orders per workload.\n"
+             << "  --validate  Check generators, matching patterns and statistics, then exit.\n"
+             << "  --all       Run both reports. All modes validate before timing.\n"
+             << "  --help      Show this message.\n\n"
+             << "Scaling replaces scaling_results.csv in the current working directory.\n"
+             << "Each size gets one warm-up and five trials of at least 10 ms each.\n"
+             << "CSV times are seconds per replay. Rates use the median of the trial means.\n"
+             << "Use a Release build and keep other CPU-intensive work to a minimum.\n";
+    }
 } // namespace exchange
 
-int main()
+int main(int argc, char* argv[])
 {
-    cout << "Mini Stock Exchange Benchmark\n";
+    const std::string_view mode = argc > 1 ? argv[1] : "--scaling";
+    if (argc > 2 || (mode != "--scaling" && mode != "--standard" &&
+                     mode != "--validate" && mode != "--all" && mode != "--help"))
+    {
+        cerr << "Invalid arguments. Run exchange_benchmark --help for usage.\n";
+        return 1;
+    }
+    if (mode == "--help")
+    {
+        exchange::printUsage();
+        return 0;
+    }
 
     try
     {
-        if (!exchange::validateGenerator())
+        cout << "Mini Stock Exchange Benchmark\n";
+        exchange::validateBenchmark();
+        if (mode == "--validate")
         {
-            cerr << "Generator validation failed.\n";
-            return 1;
+            return 0;
         }
 
-        constexpr std::size_t count = 10'000;
-        constexpr unsigned int seed = 42;
-
-        constexpr std::array workloads{
-            exchange::WorkloadType::Mixed,
-            exchange::WorkloadType::InsertOnly,
-            exchange::WorkloadType::FullMatch,
-            exchange::WorkloadType::PartialFill,
-            exchange::WorkloadType::MultiMatch
-        };
-
-        for (const auto workload : workloads)
+#ifndef NDEBUG
+        cerr << "Warning: assertions are enabled. Use a Release build for measurements.\n";
+#endif
+        if (mode == "--standard" || mode == "--all")
         {
-            exchange::runBenchmark(workload, count, seed);
+            for (const auto workload : exchange::workloads)
+            {
+                exchange::runBenchmark(workload, 10'000, exchange::experimentSeed);
+            }
+        }
+
+        if (mode == "--scaling" || mode == "--all")
+        {
+            const auto results = exchange::runScalingExperiment();
+            exchange::exportScalingResults(results, "scaling_results.csv");
+            exchange::printScalingResults(results);
+            cout << "Saved " << results.size() << " rows to scaling_results.csv\n";
         }
     }
     catch (const std::exception& error)
@@ -767,6 +1066,5 @@ int main()
         cerr << "Benchmark failed: " << error.what() << '\n';
         return 1;
     }
-
     return 0;
 }
